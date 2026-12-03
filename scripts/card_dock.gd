@@ -1180,7 +1180,15 @@ func draw_card(b: Button, col: Color) -> void:
 	if not game.touch_ui:
 		Glyph.keycap(b, font, Vector2(b.size.x - 72 * K, 8), str(h["idx"]))
 	var summary := summary_text(b)
-	var lines: PackedStringArray = game.onboarding_system._wrap_words(game.patchlog_system._kr_keep(summary), b.size.x - 28, fs_body).split("\n")
+	var kept: String = game.patchlog_system._kr_keep(summary)
+	var lines: PackedStringArray = game.onboarding_system._wrap_words(kept, b.size.x - 28, fs_body).split("\n")
+	# 큰 글자(폰)에서 첫 줄이 오른쪽 위 [정보] 버튼 높이까지 올라오면 첫 줄만 버튼 왼쪽까지로 줄인다 (카드 4·5장일 때 글이 버튼 밑에 깔림)
+	if body_y - fs_body * 0.85 < 5.0 + 30.0 * K + 1.0:
+		var first: String = game.onboarding_system._wrap_words(kept, b.size.x - 28 - 62 * K, fs_body).split("\n")[0]
+		var rest := kept.substr(first.length()).lstrip(" \n")
+		lines = PackedStringArray([first])
+		if rest != "":
+			lines.append_array(game.onboarding_system._wrap_words(rest, b.size.x - 28, fs_body).split("\n"))
 	var visible_lines := mini(3, lines.size())
 	for i in visible_lines:
 		var line := lines[i]

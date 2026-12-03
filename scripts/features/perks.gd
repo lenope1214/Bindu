@@ -55,6 +55,7 @@ func _perk_pool() -> Array:
 	pool = pool.filter(func(pk): return not (pk["id"] == "rampart" and (not _has_wall() or _rampart_n() >= int(_perk_val("rampart_max")))
 		or pk["id"] == "shield" and _shield_wave() >= int(_perk_val("shield_max"))
 		or pk["id"] == "overflow" and session.perks.has("overflow")
+		or pk["id"] == "wide" and session.cards_system.offer_n() >= int(_perk_val("wide_max"))
 		or pk["id"] == "quick" and (session.skill_ids.is_empty() or session.perks.get("quick", 0) >= 3)))
 	return pool
 
@@ -457,6 +458,7 @@ func _perk_big(id: String, desc: String) -> Dictionary:
 
 ## 앞면은 핵심 수치·대가를 먼저 읽는다. 전체 설명·동전 결과는 perk_desc에 보존한다.
 func _perk_summary(pk: Dictionary) -> String:
+	var session: BinduSession = self.session
 	match str(pk["id"]):
 		"harmony":
 			return "겹치기 속도 감소 ×%s\n1회만 · 속도 최대 +%s%%" % [String.num(_perk_val("harmony")).trim_suffix(".0"), String.num(_perk_val("harmony_cap") * 100.0).trim_suffix(".0")]
@@ -464,6 +466,8 @@ func _perk_summary(pk: Dictionary) -> String:
 			return "새 특성 3개\n앞면 2회 적용 / 뒷면 1회\n뒷면 새로고침 +%d" % int(_perk_val("coin"))
 		"shield":
 			return "매 웨이브 실드 +%d · 최대 %d\n피격 시 체력 대신 소모\n다음 웨이브 이월 없음" % [int(_perk_val("shield")), int(_perk_val("shield_max"))]
+		"wide":
+			return "카드 선택지 +%d장\n지금 %d장 · 최대 %d장" % [int(_perk_val("wide")), session.cards_system.offer_n(), int(_perk_val("wide_max"))]
 		"rampart":
 			return "매 웨이브 벽 · 최대 %d조각\n(벽 레벨합+고른 횟수)×%s\n다가온 구체를 밀쳐요" % [int(_perk_val("rampart_max")), String.num(_perk_val("rampart")).trim_suffix(".0")]
 	return _perk_desc(pk)

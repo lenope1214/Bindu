@@ -535,7 +535,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			session.skill_arm = ""
 		elif event.keycode == KEY_H:
 			session.help_label.visible = not session.help_label.visible
-		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4] and session.phase == BinduSession.Phase.CHOOSE and session.help_label.visible == false and not session.get_tree().paused:
+		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5] and session.phase == BinduSession.Phase.CHOOSE and session.help_label.visible == false and not session.get_tree().paused:
 			var i: int = event.keycode - (KEY_KP_1 if event.keycode >= KEY_KP_1 else KEY_1)
 			if session.perk_mode:
 				if i < session.perk_offer.size():

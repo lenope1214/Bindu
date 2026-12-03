@@ -51,6 +51,14 @@ func _clear_shots() -> void:
 		z.queue_free()
 
 
+## 쉬는 시간 카드 선택지 수: 기본 3장, 넓은 시야 특성 하나당 +1 (최대 wide_max).
+func offer_n() -> int:
+	var session: BinduSession = self.session
+	var base := 3
+	var top := maxi(base, int(session.perks_system._perk_val("wide_max")))
+	return mini(base + session.perks.get("wide", 0) * int(session.perks_system._perk_val("wide")), top)
+
+
 func _make_choices() -> void:
 	var session: BinduSession = self.session
 	if session.mp_mode == "coop" and not session.multiplayer_system.gifts().note_new_offer():
@@ -58,7 +66,8 @@ func _make_choices() -> void:
 	clear_edit_history()
 	session.offer.clear()
 	var guard := 0
-	while session.offer.size() < 3 and guard < 50:
+	var want := offer_n()
+	while session.offer.size() < want and guard < 80:
 		guard += 1
 		var card := _roll_card()
 		if card.is_empty():

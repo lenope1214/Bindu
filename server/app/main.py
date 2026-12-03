@@ -46,12 +46,12 @@ CARD_ENABLE_KEYS = {f"{kind}.{card}" for kind, cards in {
     "mod": "multi split homing bounce size rapid pierce dice reflex".split(),
     "trig": "echo vanguard charge third finish answer".split(),
     "link": "pincer reso".split(),
-    "perk": "power haste reach core reroll luck regen slow harmony coin shield rampart riposte quick overflow".split(),
+    "perk": "power haste reach core reroll luck regen slow harmony coin shield rampart riposte quick overflow wide".split(),
 }.items() for card in cards}
 
 
 # 자동 배포 확인용: 서버 코드를 고쳐 배포할 때 바꾸면 /health로 새 이미지가 떴는지 밖에서 볼 수 있다
-SERVER_REV = "2026-11-06.2"
+SERVER_REV = "2026-12-04.1"
 
 
 

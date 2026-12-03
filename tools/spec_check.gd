@@ -1758,7 +1758,7 @@ func _score_core() -> void:
 func _perks() -> void:
 	_fresh()
 	var ids: Array = main.PERKS.map(func(p): return p["id"])
-	ok("PERK-02", ids.size() == 15 and ids.has("quick") and ids.has("coin") and ids.has("shield") and ids.has("rampart") and ids.has("riposte") and ids.has("overflow"), "특성 15종 (%s)" % ",".join(ids))
+	ok("PERK-02", ids.size() == 16 and ids.has("wide") and ids.has("quick") and ids.has("coin") and ids.has("shield") and ids.has("rampart") and ids.has("riposte") and ids.has("overflow"), "특성 16종 (%s)" % ",".join(ids))
 	main.perks_system._apply_perk("power")
 	main.perks_system._apply_perk("haste")
 	main.perks_system._apply_perk("reach")
@@ -1922,6 +1922,17 @@ func _core_guard() -> void:
 		"넘친 회복: 체력이 가득할 때 회복은 실드로(최대 2, 모든 실드 합 4) (%d %d %s %d)" % [k1, k2, part, main.shield_keep])
 	main.perks = {}
 	main.shield_keep = 0
+	# 넓은 시야: 카드 선택지 3 → 4 → 5, 5장이면 특성 목록에서 빠짐
+	var wn: Array = []
+	var wpool: Array = []
+	for n in 4:
+		main.perks = {} if n == 0 else {"wide": n}
+		main.cards_system._make_choices()
+		wn.append(main.offer.size())
+		wpool.append(main.perks_system._perk_pool().any(func(pk): return pk["id"] == "wide"))
+	ok("PERK-13", wn == [3, 4, 5, 5] and wpool == [true, true, false, false],
+		"넓은 시야: 카드 선택지 +1장씩 최대 5장, 5장이면 더 안 나옴 (%s %s)" % [wn, wpool])
+	main.perks = {}
 
 
 # ---------- 규칙·모드 ----------
