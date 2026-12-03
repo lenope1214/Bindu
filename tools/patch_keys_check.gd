@@ -47,7 +47,7 @@ func _initialize():
 	_ok("spd_shot 2 → 간격 (속사 1.2/2.0 포함)", is_equal_approx(a["iv"] / b["iv"], 2.0 * 2.0 / 1.2))
 	_ok("spd_shot은 다른 공격방식에 안 먹음", is_equal_approx(a["gust_iv"], b["gust_iv"]))
 	_ok("range_shot 1.5", is_equal_approx(b["range"], a["range"] * 1.5))
-	_ok("dmg_shot 3", is_equal_approx(b["f"], a["f"] * 3.0))
+	_ok("dmg_shot 3", is_equal_approx(b["f"], a["f"] * 3.0 / Rules.PAT_DMG.get("shot", 1.0)))
 	_ok("split_ch 0.2", is_equal_approx(b["split"], 0.4))
 	_ok("lv_dmg 1.0", is_equal_approx(b["pw"], 3.0))
 	_ok("설명 글: 속사 +50%", "+50%" in b["desc"])

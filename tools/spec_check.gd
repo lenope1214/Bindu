@@ -260,7 +260,7 @@ func _elements() -> void:
 	_share()
 
 
-## 속성 Lv5 값 (2026-11-01): 금속은 맞힌 피해 +8%/레벨, 어둠 약화는 +20% + 4%/레벨, 물 감속은 0.85 - 0.03/레벨
+## 속성 Lv5 값 (2026-11-01, 2026-12-03 제어 상향): 금속은 맞힌 피해 +8%/레벨, 어둠 약화는 +35% + 7%/레벨, 물 감속은 0.78 - 0.05/레벨
 func _elem_lv5() -> void:
 	_clear()
 	var c: Vector2 = main.viewport_system.center()
@@ -270,16 +270,16 @@ func _elem_lv5() -> void:
 	var dk := _tower(c + Vector2(-200, 100), Elem.DARK, 5)
 	var o := _orb(c + Vector2(-100, 0), 1e6)
 	dk.hit(o, 1.0)
-	var dark_ok := is_equal_approx(o.vuln_k, 0.4)
+	var dark_ok := is_equal_approx(o.vuln_k, 0.7)
 	var wt := _tower(c + Vector2(-200, -100), Elem.WATER, 5)
 	var o2 := _orb(c + Vector2(-100, 60), 1e6)
 	wt.hit(o2, 1.0)
-	var water_ok := absf(o2.slow_factor - 0.70) < 0.06
+	var water_ok := absf(o2.slow_factor - 0.53) < 0.06
 	var vk := o.vuln_k
 	var sf := o2.slow_factor
 	_clear()
 	ok("ELEM-11", metal_ok and dark_ok and water_ok,
-		"Lv5: 금속 맞힌 피해 +40%% (%s), 어둠 약화 +40%% (%.2f), 물 감속 0.70 (%.2f)" % [metal_ok, vk, sf])
+		"Lv5: 금속 맞힌 피해 +40%% (%s), 어둠 약화 +70%% (%.2f), 물 감속 0.53 (%.2f)" % [metal_ok, vk, sf])
 
 
 ## 고정 거리 장판 금지 (2026-11-01, 특징 공유 2026-11-03): 모든 공격방식이 만드는 장판 종류는 허용 목록뿐,
