@@ -38,6 +38,27 @@ function Healthy($seconds) {
     return $false
 }
 
+# docker compose 찾기: Docker Desktop 업데이트 뒤 `docker compose` 플러그인이 안 잡히는 일이 있어
+# (unknown shorthand flag 'd' in -d) 설치 폴더의 docker-compose.exe를 직접 쓴다.
+function Find-Compose {
+    docker compose version *> $null
+    if ($LASTEXITCODE -eq 0) { return "plugin" }
+    $cands = @(
+        (Join-Path $env:ProgramFiles "Docker\Docker\resources\bin\docker-compose.exe"),
+        (Join-Path $env:ProgramFiles "Docker\cli-plugins\docker-compose.exe"),
+        (Join-Path $env:USERPROFILE ".docker\cli-plugins\docker-compose.exe")
+    )
+    foreach ($c in $cands) { if (Test-Path $c) { return $c } }
+    $g = Get-Command docker-compose -ErrorAction SilentlyContinue
+    if ($g) { return $g.Source }
+    return $null
+}
+$script:ComposeExe = $null
+function Compose {
+    if ($script:ComposeExe -eq "plugin") { & docker compose @args }
+    else { & $script:ComposeExe -p (Split-Path $PSScriptRoot -Leaf) @args }
+}
+
 # 같은 시간에 두 번 돌지 않게
 $mutex = New-Object System.Threading.Mutex($false, "Global\BinduDeploy")
 if (-not $mutex.WaitOne(0)) { exit 0 }
@@ -49,12 +70,18 @@ try {
 
     docker info *> $null
     if ($LASTEXITCODE -ne 0) { Log "Docker가 꺼져 있음, 건너뜀"; exit 1 }
+    $script:ComposeExe = Find-Compose
+    if (-not $script:ComposeExe) { Log "docker compose를 찾을 수 없음 (Docker Desktop 재설치 필요), 건너뜀"; exit 1 }
+    if ($script:ComposeExe -ne "plugin") {
+        $mark = Join-Path $PSScriptRoot ".deploy_composewarn"
+        if (-not (Test-Path $mark)) { Log "docker compose 플러그인 없음, 대신 $($script:ComposeExe) 사용"; Set-Content $mark "1" }
+    }
 
     # 재부팅 등으로 컨테이너가 꺼져 있으면 먼저 다시 띄움 (빌드 없이)
-    $running = (docker compose ps -q --status running api) | Select-Object -First 1
+    $running = (Compose ps -q --status running api) | Select-Object -First 1
     if (-not $running) {
         Log "api 컨테이너 꺼져 있음, 다시 띄움"
-        docker compose up -d --no-build
+        Compose up -d --no-build
         if ($LASTEXITCODE -ne 0) { Log "docker compose up 실패: docker compose logs 확인" }
     }
 
@@ -88,7 +115,7 @@ try {
     Log "배포 시작 $($old.Substring(0, 7)) -> $short"
 
     # 지금 돌고 있는 api 이미지 기억
-    $cid = (docker compose ps -q api) | Select-Object -First 1
+    $cid = (Compose ps -q api) | Select-Object -First 1
     $prevImg = $null; $imgName = $null
     if ($cid) {
         $prevImg = (docker inspect -f "{{.Image}}" $cid).Trim()
@@ -96,9 +123,9 @@ try {
         docker tag $prevImg bindu-api:prev
     }
 
-    docker compose up -d --build
+    Compose up -d --build
     $ok = ($LASTEXITCODE -eq 0)
-    if ($ok -and $caddyChanged) { docker compose restart caddy | Out-Null }
+    if ($ok -and $caddyChanged) { Compose restart caddy | Out-Null }
     if ($ok) { $ok = Healthy 90 }
 
     if ($ok) {
@@ -110,7 +137,7 @@ try {
     Log "배포 실패 $short (빌드 오류 또는 /health 응답 없음)"
     if (-not $prevImg) { Log "되돌릴 이전 이미지 없음"; exit 1 }
     docker tag $prevImg $imgName
-    docker compose up -d --no-build api
+    Compose up -d --no-build api
     if (Healthy 60) { Log "이전 api 이미지로 되돌림 (코드 폴더는 $short 그대로, 다음 push 때 다시 시도)" }
     else { Log "되돌린 뒤에도 /health 응답 없음, 직접 확인 필요: docker compose logs api" }
     exit 1
