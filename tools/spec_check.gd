@@ -4711,7 +4711,7 @@ func _orb_kinds() -> void:
 	var side := tk.body_direct(10.0, c + Vector2(300, 150))
 	tk.silence_t = 1.0
 	var mute := tk.body_direct(10.0, c + Vector2(150, 0))
-	ok("ORB-06", is_equal_approx(front, 6.0) and is_equal_approx(back, 14.0) and is_equal_approx(side, 14.0) and is_equal_approx(mute, 10.0) and is_equal_approx(Orb.KIND.tank_hp, 1.9),
+	ok("ORB-06", is_equal_approx(front, 6.0) and is_equal_approx(back, 14.0) and is_equal_approx(side, 14.0) and is_equal_approx(mute, 10.0) and is_equal_approx(Orb.KIND.tank_hp, 2.1),
 		"방패: 앞 %.1f 뒤 %.1f 옆 %.1f 침묵 %.1f" % [front, back, side, mute])
 	# 새 종류: 갈지자 12·껍질 18·둥지 25, 일반 중 15%→10웨이브마다 +2%p→25%
 	var froms := [main.body_from("zigzag"), main.body_from("shell"), main.body_from("nest")]
@@ -4742,7 +4742,7 @@ func _orb_kinds() -> void:
 	ns.brood_t = 0.05
 	ns.step(0.1)
 	var broods: Array = main.orbs.get_children().filter(func(o): return o.species == "brood")
-	var nest_ok: bool = broods.size() == 1 and ns.brood_n == 1 and is_equal_approx(broods[0].max_hp, 6.0)
+	var nest_ok: bool = broods.size() == 1 and ns.brood_n == 1 and is_equal_approx(broods[0].max_hp, 5.0)
 	ns.silence_t = 10.0
 	ns.brood_t = 0.01
 	ns.step(0.1)
