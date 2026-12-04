@@ -656,8 +656,8 @@ func _on_reroll() -> void:
 	if session.perk_mode:
 		_perk_reroll()
 		return
-	if session.fork_kind == "bundle" and not session.fork_queue.is_empty():
-		session.hud_system._show_toast("묶음으로 받은 카드는 바꿀 수 없어요")
+	if not session.fork_queue.is_empty():
+		session.hud_system._show_toast("묶음으로 받은 카드는 바꿀 수 없어요" if session.fork_kind == "bundle" else "뒤집은 카드는 바꿀 수 없어요")
 		return
 	if session.rerolls_left <= 0:
 		session.hud_system._show_toast("이번 쉬는 시간의 새로고침을 다 썼어요")  # Q를 눌러도 아무 일이 없던 것
@@ -728,7 +728,7 @@ func _update_reroll_btn() -> void:
 		session.reroll_btn.tooltip_text = "특성 새로고침 (Q): 이번 특성 선택에 %d번 남음" % session.perk_rerolls
 		return
 	session.reroll_btn.visible = not session.cards_hidden
-	session.reroll_btn.disabled = session.rerolls_left <= 0 or session.fork_kind == "bundle" and not session.fork_queue.is_empty()
+	session.reroll_btn.disabled = session.rerolls_left <= 0 or not session.fork_queue.is_empty()
 	session.reroll_btn.text = "다시 뽑기 %d" % session.rerolls_left
 	session.reroll_btn.tooltip_text = "선택지 새로고침 (Q): 이번 쉬는 시간에 %d번 남음" % session.rerolls_left
 
@@ -771,6 +771,8 @@ func _on_pick(card: Dictionary) -> bool:
 	var automatic: bool = session.mp_mode != "" and session.mp_auto_now
 	if session.phase != BinduSession.Phase.CHOOSE or session.picks_left <= 0 or session.perk_mode or not card in session.offer or (session.card_dock.input_blocked() and not automatic):
 		return false
+	if card.get("blind", false):
+		return _flip_blind(card)  # 깜깜이: 고르는 순간 확정
 	if TutPlay.on and session.tplay != null and not session.tplay.allow_pick(card):
 		return false
 	begin_edit("카드 적용")
@@ -838,6 +840,8 @@ func _after_place(card: Dictionary = {}) -> void:
 		if session.auto_start:
 			session.countdown = 2.0
 	finish_edit()
+	if placed.get("flipped", false):
+		clear_edit_history()  # 뒤집은 카드는 되돌려 다른 카드를 고를 수 없게
 
 
 ## 자동 시작이 꺼져 있을 때: 설치를 마치고 Space를 기다린다. 이때도 오브젝트를 옮길 수 있다.
@@ -1172,14 +1176,16 @@ func _crown_cards(n: int) -> Array:
 func _fork_offer() -> bool:
 	var session: BinduSession = self.session
 	var more := offer_n() + int(Rules.t("fork_extra"))
-	match session.fork_kind:
-		"bundle":
-			var left: Array = session.fork_queue.filter(func(c): return c["type"] in ["elem", "link"] or session.multiplayer_system._my_towers().any(func(t): return t.can_take(c)))
-			session.fork_queue = left
-			if left.is_empty():
-				return false
+	if not session.fork_queue.is_empty():
+		# 묶음으로 받은 카드·뒤집은 카드: 남은 것만 선택지로 (다시 뽑을 수 없음)
+		var left: Array = session.fork_queue.filter(func(c): return c["type"] in ["elem", "link"] or session.multiplayer_system._my_towers().any(func(t): return t.can_take(c)))
+		session.fork_queue = left
+		if not left.is_empty():
 			session.offer = left.duplicate()
 			return true
+	match session.fork_kind:
+		"bundle":
+			return false
 		"crown":
 			session.offer = _crown_cards(more)
 			return not session.offer.is_empty()
@@ -1233,3 +1239,19 @@ func _blind_button(card: Dictionary, idx: int) -> Button:
 			Glyph.keycap(b, session.ui_font, Vector2(b.size.x - 3.0, 3.0), str(idx), 9))
 	b.pressed.connect(func(): _on_pick(card))
 	return b
+
+
+## 깜깜이: 뒤집힌 카드를 고르면 앞면을 보여 주고 바로 든다. 이 카드만 남겨 취소·다시 뽑기·넘기기·되돌리기로 다른 카드를 고를 수 없다.
+func _flip_blind(card: Dictionary) -> bool:
+	var session: BinduSession = self.session
+	var c := card.duplicate()
+	c.erase("blind")
+	c["flipped"] = true
+	session.offer = [c]
+	session.fork_queue = [c]
+	clear_edit_history()
+	_show_offer()
+	_update_reroll_btn()
+	session.hud_system.big_banner("뒤집힌 카드 · " + _card_short(c), _card_color(c))
+	session.sfx.play("reaction", 0.0)
+	return _on_pick(c)

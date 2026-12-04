@@ -170,7 +170,8 @@ func _can_skip() -> bool:
 	var session: BinduSession = self.session
 	if session.mp_mode != "":
 		return false  # 멀티플레이는 웨이브 넘기기 없음 (협동은 함께, 대결은 같은 웨이브 순서)
-	return session.towers.get_child_count() > 0 and not (session.tutor and session.wave + 1 < BinduSession.TUTOR_OPEN.values().max()) and session.skip_left == 0
+	return session.towers.get_child_count() > 0 and not (session.tutor and session.wave + 1 < BinduSession.TUTOR_OPEN.values().max()) and session.skip_left == 0 \
+		and session.fork_queue.is_empty()  # 묶음·뒤집은 카드는 이번 쉬는 시간에 놓는다
 
 
 ## 선택지(또는 특성) 화면에서 넘기기: 이번 쉬는 시간의 고르기를 쌓아 두고 웨이브를 시작한다.

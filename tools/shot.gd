@@ -234,7 +234,9 @@ func _initialize():
 			main.fork_pick = true; main.perk_rerolls = 0; main.perks_system._show_perks(),
 		func(): _snap("fork"); main.cards_system.on_fork(main.cards_system.fork_option("crown")),
 		func(): _snap("fork_crown"); main.cards_system.on_fork(main.cards_system.fork_option("blind")),
-		func(): _snap("fork_blind"); main.cards_system.on_fork(main.cards_system.fork_option("newland")),
+		func(): _snap("fork_blind"); main.cards_system._on_pick(main.offer[0]),
+		func(): _snap("fork_flip"); main.interaction_system._cancel_step(),
+		func(): _snap("fork_flip_cancel"); main.fork_queue = []; main.picks_left = 1; main.cards_system.on_fork(main.cards_system.fork_option("newland")),
 		func(): _snap("fork_newland"); main.fork_kind = ""; main.fork_queue = []; main.perks_system._start_perk(),
 		func():
 			_snap("perks")
