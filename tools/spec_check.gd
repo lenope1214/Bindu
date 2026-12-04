@@ -192,13 +192,16 @@ func _cards() -> void:
 	main.cards_system._on_reroll()
 	ok("CARD-06", after1 == 0 and main.rerolls_left == 0 and main.offer.size() == 3, "새로고침은 남은 횟수만큼, 다 쓰면 그대로")
 
-	# 쉬는 시간마다 고르는 수: 처음 두 번 2장, 그 뒤 1장
+	# 쉬는 시간마다 고르는 수: 20웨이브 전까지 2장, 그 뒤 1장
 	main.wave = 0
 	main.run_flow_system._new_rest()
 	var p0: int = main.picks_left
-	main.wave = 6
+	main.wave = 19
 	main.run_flow_system._new_rest()
-	ok("CARD-07", p0 == 2 and main.picks_left == 1 and Rules.picks == 1, "고르는 수: 첫 쉬는 시간 %d, 그 뒤 %d (규칙 %d)" % [p0, main.picks_left, Rules.picks])
+	var p19: int = main.picks_left
+	main.wave = 20
+	main.run_flow_system._new_rest()
+	ok("CARD-07", p0 == 2 and p19 == 2 and main.picks_left == 1 and Rules.picks == 1 and Rules.open_until == 20, "고르는 수: 첫 쉬는 시간 %d, 19웨이브 뒤 %d, 20웨이브 뒤 %d (규칙 %d)" % [p0, p19, main.picks_left, Rules.picks])
 
 	# 속성 Lv2 확률: 20% + 웨이브마다 2%, 최대 50%, 행운 +20%
 	main.wave = 0

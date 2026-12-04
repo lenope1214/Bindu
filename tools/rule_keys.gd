@@ -11,7 +11,8 @@ const BASE := [
 	["max_mod", "오브젝트 상한", "강화 종류마다 한 오브젝트에 쌓을 수 있는 수 (도파민 모드 99)", "max_mod"],
 	["mod_total", "오브젝트 상한", "한 오브젝트에 넣을 수 있는 강화 합계 (도파민 모드 99)", "mod_total"],
 	["picks", "카드 수", "쉬는 시간마다 고르는 카드 수 (모드 '두 장'이면 +1)", "picks"],
-	["open_picks", "카드 수", "처음 두 쉬는 시간(웨이브 0·1 뒤)에 고르는 카드 수", "open_picks"],
+	["open_picks", "카드 수", "초반 쉬는 시간(open_until웨이브 전)에 고르는 카드 수", "open_picks"],
+	["open_until", "카드 수", "이 웨이브를 시작하기 전까지 쉬는 시간은 open_picks장", "open_until"],
 	["resist_from", "구체 기본", "저항 구체가 나오는 웨이브 (모드 '이른 위협'이면 3 일찍)", "resist_from"],
 	["sturdy_from", "구체 기본", "굳센 구체가 나오는 웨이브 (모드 '이른 위협'이면 3 일찍)", "sturdy_from"],
 	["crowd_log", "오브젝트 피해·성장", "오브젝트 수 보너스 계수: 모든 피해 x(1 + 값 x ln(오브젝트 수))", "crowd"],
@@ -30,6 +31,7 @@ static func _base(n: String) -> Variant:
 		"mod_total": return Rules.mod_total
 		"picks": return Rules.picks
 		"open_picks": return Rules.open_picks
+		"open_until": return Rules.open_until
 		"resist_from": return Rules.resist_from
 		"sturdy_from": return Rules.sturdy_from
 		"crowd": return Rules.crowd

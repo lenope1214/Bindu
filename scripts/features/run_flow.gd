@@ -72,7 +72,7 @@ func _help_text() -> String:
 		"",
 		"[규칙 · %s]" % Rules.NAMES[Rules.version],
 		"중앙 체력 10. 구체가 닿으면 줄어듭니다",
-		"쉬는 시간마다 3개 중 1개를 고릅니다 (처음 두 번은 %d번)" % Rules.open_picks if Rules.picks == 1 else "쉬는 시간마다 3개 중 1개씩 %d번 고릅니다" % Rules.picks,
+		"쉬는 시간마다 3개 중 1개를 고릅니다 (%d웨이브 전까지는 %d번)" % [Rules.open_until, Rules.open_picks] if Rules.picks == 1 else "쉬는 시간마다 3개 중 1개씩 %d번 고릅니다" % Rules.picks,
 		"5웨이브마다 보스. 처치하면 체력 +2, 새로고침 +1",
 		"콤보: 게임 시간 3초 안에 다음 구체를 잡으면 이어져요 (어느 오브젝트가 잡든, 배속과 상관없이). 쉬는 시간엔 멈춰서 다음 웨이브로 이어져요. 콤보마다 처치 점수 +10%, 콤보 20부터 x3. 오른쪽 위 상자에 배율과 남은 시간",
 		"보스 웨이브를 넘기면 특성(모든 오브젝트에 붙는 강화) 3개 중 1개 선택",
@@ -143,7 +143,7 @@ func _new_rest() -> void:
 		session.wave_resist = session.multiplayer_system._wpick(Elem.ALL) if session.wave + 1 >= Rules.resist_from and session.multiplayer_system.wf() < 0.6 else -1
 		session.spawning_system._plan_boss()
 	session.multiplayer_system._mp_rest_begin()
-	session.picks_left = maxi(Rules.open_picks, Rules.picks) if session.wave <= 1 else Rules.picks  # 처음 두 번의 쉬는 시간은 2개씩, 그 뒤 1개 (모드 '두 장'이면 계속 2개)
+	session.picks_left = maxi(Rules.open_picks, Rules.picks) if session.wave < Rules.open_until else Rules.picks  # 20웨이브 전 쉬는 시간은 2개씩, 그 뒤 1개 (모드 '두 장'이면 계속 2개)
 	if TutPlay.on and session.tplay != null and session.tplay.rest_picks(session.wave) >= 0:
 		session.picks_left = session.tplay.rest_picks(session.wave)  # 플레이 튜토리얼: 그 쉬는 시간의 카드 단계 수
 	session.rerolls_left = Modes.rerolls(1 + session.bonus_rerolls + session.perks.get("reroll", 0) * int(session.perks_system._perk_val("reroll")))
