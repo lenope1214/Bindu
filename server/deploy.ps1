@@ -50,6 +50,14 @@ try {
     docker info *> $null
     if ($LASTEXITCODE -ne 0) { Log "Docker가 꺼져 있음, 건너뜀"; exit 1 }
 
+    # 재부팅 등으로 컨테이너가 꺼져 있으면 먼저 다시 띄움 (빌드 없이)
+    $running = (docker compose ps -q --status running api) | Select-Object -First 1
+    if (-not $running) {
+        Log "api 컨테이너 꺼져 있음, 다시 띄움"
+        docker compose up -d --no-build
+        if ($LASTEXITCODE -ne 0) { Log "docker compose up 실패: docker compose logs 확인" }
+    }
+
     git fetch -q origin main
     if ($LASTEXITCODE -ne 0) { Log "git fetch 실패"; exit 1 }
     $old = (git rev-parse HEAD).Trim()
@@ -64,7 +72,15 @@ try {
         $caddyChanged = ($LASTEXITCODE -ne 0)
         # fast-forward만. 이 폴더에 따로 커밋이 있거나 겹치는 수정이 있으면 손대지 않음
         git merge -q --ff-only origin/main
-        if ($LASTEXITCODE -ne 0) { Log "fast-forward 불가 (이 폴더에 로컬 커밋·수정 있음), 건너뜀"; exit 1 }
+        if ($LASTEXITCODE -ne 0) {
+            # 같은 내용을 5분마다 쌓지 않게 바뀐 커밋마다 한 번만 남김
+            $mark = Join-Path $PSScriptRoot ".deploy_ffwarn"
+            if (-not (Test-Path $mark) -or (Get-Content $mark -Raw).Trim() -ne $new) {
+                Log "fast-forward 불가 (이 폴더에 로컬 커밋·수정 있음), 건너뜀: git status 확인"
+                Set-Content $mark $new
+            }
+            exit 1
+        }
     }
     if (-not $serverChanged -and -not $Force) { exit 0 }
 

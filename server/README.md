@@ -49,6 +49,13 @@ main에 `server/` 변경이 올라오면 집 PC가 5분 안에 알아서 다시 
 
 `deploy.ps1`이 하는 일: `git fetch` → `server/`가 바뀌었을 때만 fast-forward 후 `docker compose up -d --build`(이 폴더의 compose 프로젝트만, 다른 프로젝트는 그대로) → `http://127.0.0.1:HTTP_PORT/health`를 90초 확인 → 실패하면 이전 api 이미지로 되돌림(코드 폴더는 새 커밋 그대로, 고친 커밋을 push하면 다시 시도). 이 폴더에 로컬 커밋이나 겹치는 수정이 있으면 건드리지 않고 기록만 남깁니다. Docker Desktop이 켜져 있어야 합니다.
 
+재부팅 뒤 자동으로 다시 올라오게 하려면(한 번만):
+
+1. Docker Desktop 설정 → General → **Start Docker Desktop when you sign in** 켜기. Docker Desktop은 Windows에 로그인해야 켜지므로, 사람 없이 재부팅을 견디려면 Windows 자동 로그인도 켭니다(`netplwiz`).
+2. compose의 모든 서비스(db·api·caddy)는 `restart: unless-stopped`라 Docker가 켜지면 같이 올라옵니다. `docker compose down`으로 직접 내린 것은 예외라, 예약 작업이 api가 꺼져 있으면 `docker compose up -d --no-build`로 다시 띄웁니다.
+3. 예약 작업 `BinduDeploy`는 5분 반복 + 부팅 2분 뒤 시작 두 가지로 걸립니다. 예전에 켠 PC는 `install-autodeploy.ps1`을 관리자 PowerShell에서 한 번 더 실행해야 부팅 트리거가 붙습니다.
+4. Cloudflare Tunnel은 `cloudflared service install`로 설치한 Windows 서비스라 따로 할 일이 없습니다(`Get-Service cloudflared`가 Running·Automatic인지 확인).
+
 ## 관리 페이지
 
 `https://도메인/admin` → 오른쪽 위에 `.env`의 `ADMIN_TOKEN`을 넣고 저장.
