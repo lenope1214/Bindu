@@ -24,6 +24,8 @@ func _clear() -> void:
 func _fresh(w := 5) -> void:
 	_clear()
 	main.ley = []  # 기맥은 _ley_build()에서만
+	main.ley_kind = []
+	main.ley_order = []
 	Modes.set_on([])
 	Meta.rules = 1
 	Meta.map_id = "plain"
@@ -4863,49 +4865,110 @@ func _hold_immunity() -> void:
 	_clear()
 
 
-## 기맥·빌드 읽기 (LEY-01..03, BUILD-01..02)
+## 기맥·빌드 읽기 (LEY-01..04, BUILD-01..02)
 func _ley_build() -> void:
 	_fresh(12)
 	var c: Vector2 = main.viewport_system.center()
+	var ab: BinduAbilities = main.abilities_system
 	main.run_id = "spec-ley"
-	main.abilities_system._ley_new_run()
+	ab._ley_new_run()
 	var a: Array = main.ley.duplicate()
-	main.abilities_system._ley_new_run()
-	var same: bool = a == main.ley
+	var ak: Array = main.ley_kind.duplicate()
+	var ao: Array = main.ley_order.duplicate()
+	ab._ley_new_run()
+	var same: bool = a == main.ley and ak == main.ley_kind and ao == main.ley_order
 	var fr: Rect2 = main.combat_system.field_rect().grow(-90.0)
-	var cons := a.size() == 3
+	var cons := a.size() == 5
 	for i in a.size():
 		var d: float = a[i].distance_to(main.viewport_system.core())
-		cons = cons and fr.has_point(a[i]) and d >= 150.0 and d <= 360.0
+		cons = cons and fr.has_point(a[i]) and d >= 150.0
 		for j in i:
-			cons = cons and a[i].distance_to(a[j]) >= 220.0
+			cons = cons and a[i].distance_to(a[j]) >= 200.0
+	var far := a.any(func(q): return q.distance_to(main.viewport_system.core()) > 360.0)  # 예전 띠(150~360) 밖에도 생김
 	main.run_id = "spec-ley-2"
-	main.abilities_system._ley_new_run()
+	ab._ley_new_run()
 	var differs: bool = main.ley != a
-	ok("LEY-01", same and cons and differs, "판 번호로 정해지는 3곳 %s, 가장자리 90·중앙 150~360·서로 220 %s, 판마다 다름 %s" % [same, cons, differs])
+	ok("LEY-01", same and cons and differs, "판 번호로 정해지는 5곳(종류·차례 포함) %s, 가장자리 90·중앙 150 넘게·서로 200 %s, 판마다 다름 %s (360 밖 %s)" % [same, cons, differs, far])
+	# 종류: 네 가지가 적어도 한 번씩, 종류마다 배율
+	main.run_id = "spec-ley"
+	ab._ley_new_run()
+	var kinds_ok := true
+	for k in 4:
+		kinds_ok = kinds_ok and k in main.ley_kind
 	main.ley = [c + Vector2(200, 0)]
+	main.ley_kind = [BinduAbilities.LEY_DMG]
+	main.ley_order = []
 	var t1 := _tower(c + Vector2(210, 0), Elem.FIRE)
 	var t2 := _tower(c + Vector2(225, 0), Elem.FIRE)
 	var t3 := _tower(c + Vector2(-200, 0), Elem.FIRE)
 	main.phase = main.Phase.CHOOSE
-	var one: bool = main.abilities_system.on_ley(t1) and not main.abilities_system.on_ley(t2) and not main.abilities_system.on_ley(t3)
+	var one: bool = ab.on_ley(t1) and not ab.on_ley(t2) and not ab.on_ley(t3)
 	var f_on := t1.dmg_factor()
+	main.ley_kind = [BinduAbilities.LEY_SPD]
+	var s_on := t1.spd_k()
+	var f_spd := t1.dmg_factor()
+	main.ley_kind = [BinduAbilities.LEY_REACH]
+	var r_on := t1.rr(1)
+	var fs_on := t1.far_start()
+	main.ley_kind = [BinduAbilities.LEY_RX]
+	var x_on := t1.dmg_factor(true)
+	var xd_on := t1.dmg_factor()
 	main.ley = []
+	main.ley_kind = []
 	var k := f_on / t1.dmg_factor()
-	ok("LEY-02", one and is_equal_approx(k, 1.15), "자리마다 가장 가까운 하나만 %s, 피해 x%.2f" % [one, k])
-	main.ley = []
+	var ks := s_on / t1.spd_k()
+	var kr := r_on / t1.rr(1)
+	var kf := fs_on / t1.far_start() if t1.far_start() < INF else 1.2
+	var kx := x_on / t1.dmg_factor(true)
+	var others := is_equal_approx(f_spd, t1.dmg_factor()) and is_equal_approx(xd_on, t1.dmg_factor())
+	ok("LEY-02", one and kinds_ok and others and is_equal_approx(k, 1.15) and is_equal_approx(ks, 1.15) and is_equal_approx(kr, 1.2) and is_equal_approx(kf, 1.2) and is_equal_approx(kx, 1.25), "자리마다 가장 가까운 하나만 %s, 네 종류 다 나옴 %s, 피해 x%.2f · 공격 속도 x%.2f · 사거리 x%.2f/%.2f · 반응 x%.2f, 다른 배율 그대로 %s" % [one, kinds_ok, k, ks, kr, kf, kx, others])
 	main.run_id = "spec-ley"
-	main.abilities_system._ley_new_run()
-	var save_ok := true
+	ab._ley_new_run()
 	var saved: Array = main.ley.map(func(q): return [q.x, q.y])
 	var back: Array = saved.map(func(q): return Vector2(q[0], q[1]))
-	save_ok = back == main.ley
+	var save_ok: bool = back == main.ley and main.ley_kind.size() == 5 and main.ley_order.size() == 5
+	var src := FileAccess.get_file_as_string("res://scripts/features/persistence.gd")
+	save_ok = save_ok and src.contains("\"ley_kind\": session.ley_kind") and src.contains("g.call(\"ley_order\"")
+	var was_on: float = Rules.tune["ley_on"]
 	Rules.tune["ley_on"] = 0.0
-	main.abilities_system._ley_new_run()
+	ab._ley_new_run()
 	var off: bool = main.ley.is_empty()
-	Rules.tune.erase("ley_on")
-	ok("LEY-03", save_ok and off, "이어하기 저장 [x,y] %s, ley_on 0이면 없음 %s" % [save_ok, off])
+	Rules.tune["ley_on"] = was_on
+	ok("LEY-03", save_ok and off, "이어하기 저장 자리·종류·차례 %s, ley_on 0이면 없음 %s" % [save_ok, off])
+	# 순환: 3곳 켜짐, 10웨이브마다 하나씩
+	main.run_id = "spec-ley"
+	ab._ley_new_run()
+	var l1: Array = ab.ley_live_at(1)
+	var l10: Array = ab.ley_live_at(10)
+	var l11: Array = ab.ley_live_at(11)
+	var l21: Array = ab.ley_live_at(21)
+	var live_ok: bool = l1.size() == 3 and l1 == l10 and l11.size() == 3 and l21.size() == 3
+	var diff1 := l1.filter(func(i): return not i in l11).size()
+	var diff2 := l11.filter(func(i): return not i in l21).size()
+	main.phase = main.Phase.CHOOSE
+	main.wave = 9  # 다음 웨이브 10, 그다음 11에서 바뀜 → 예고
+	var soon: Array = ab.ley_soon()
+	main.wave = 3
+	var calm: bool = ab.ley_soon().is_empty()
+	# 꺼진 자리 위 오브젝트는 못 받음
+	var off_i: int = -1
+	for i in 5:
+		if not i in l1:
+			off_i = i
+			break
+	main.wave = 0
+	var t4 := _tower(main.ley[off_i], Elem.FIRE)
+	var dark: bool = not ab.on_ley(t4)
+	var was_cyc: float = Rules.tune["ley_cycle"]
+	Rules.tune["ley_cycle"] = 0.0
+	var still: bool = ab.ley_live_at(1) == ab.ley_live_at(55)
+	Rules.tune["ley_cycle"] = was_cyc
+	var dsrc := FileAccess.get_file_as_string("res://scripts/features/abilities.gd")
+	var drawn := dsrc.contains("on_soon") and dsrc.contains("off_soon")
+	ok("LEY-04", live_ok and diff1 == 1 and diff2 == 1 and soon.size() == 2 and soon[0].size() == 1 and soon[1].size() == 1 and calm and dark and still and drawn, "3곳 켜짐 %s, 10→11·20→21 하나씩 바뀜 %d·%d, 한 웨이브 전 예고 %s·평소 없음 %s, 꺼진 자리 효과 없음 %s, ley_cycle 0이면 그대로 %s" % [live_ok, diff1, diff2, soon, calm, dark, still])
 	main.ley = []
+	main.ley_kind = []
+	main.ley_order = []
 	# 빌드 읽기
 	t1.run_src = {"hit": 900.0, "elem:fire": 500.0, "share:wood": 300.0, "etc:crowd": 200.0}
 	t3.run_src = {"pat:spray": 150.0, "mod:split": 50.0}

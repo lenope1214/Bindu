@@ -186,7 +186,12 @@ static var SHADE_T := 3.0  # 어둠 형태 성질 그림자 표식 시간 (2026-
 
 ## 공격 속도 배율: 특성 × 속사 × 바람 버프 ÷ 속성을 겹친 대가 (모두 곱한다). 특수 반응 공격도 이 배율.
 func spd_k() -> float:
-	return spd_mul * (1.0 + Rules.rapid_k * mf("rapid")) * (1.0 + wind_buff) * skill_k() / tax()
+	return spd_mul * (1.0 + Rules.rapid_k * mf("rapid")) * (1.0 + wind_buff) * skill_k() * ley_k(BinduAbilities.LEY_SPD) / tax()
+
+
+## 기맥 종류 kind 위면 그 배율 (아니면 1).
+func ley_k(kind: int) -> float:
+	return _abilities_port.ley_k(self, kind) if main else 1.0
 
 
 ## 중앙 기술 집중·흡수 구체가 바꾼 공격 속도 배율.
@@ -445,7 +450,7 @@ func pspd() -> float:
 
 ## 공격방식 사거리 배율: reach × 공격방식별 패치 배율(range_<id>).
 func rr(l: int) -> float:
-	return reach(l) * Rules.t("range_" + pattern)
+	return reach(l) * Rules.t("range_" + pattern) * ley_k(BinduAbilities.LEY_REACH)
 
 
 static func rr_of(pat: String, l: int) -> float:
@@ -465,6 +470,8 @@ func spd_parts() -> Array:
 		out.append(["특성", spd_mul])
 	if focus_t > 0.0:
 		out.append(["집중", Rules.t("skill_focus_spd")])
+	if ley_k(BinduAbilities.LEY_SPD) != 1.0:
+		out.append(["기맥", ley_k(BinduAbilities.LEY_SPD)])
 	if leech_n > 0:
 		out.append(["흡수당함", maxf(0.1, 1.0 - Rules.t("jam_leech") * leech_n)])
 	if Rules.t("spd_" + pattern) != 1.0:
@@ -495,6 +502,13 @@ func spd_parts_text() -> String:
 
 ## 사거리 (글자). draw_range·attack()과 같은 값.
 func range_text() -> String:
+	var s := _range_text()
+	if ley_k(BinduAbilities.LEY_REACH) != 1.0:
+		s += " · 기맥 사거리 +%d%%" % roundi((ley_k(BinduAbilities.LEY_REACH) - 1.0) * 100.0)
+	return s
+
+
+func _range_text() -> String:
 	if auto_aim():
 		return "%d 안 전방위 자동 조준" % roundi(reflex_range()) + (" (폭풍 바람에 따라 변함)" if MapRule.on() and MapRule.is_map("storm") else "")
 	var l := plv
@@ -603,8 +617,10 @@ func detail_lines() -> Array:
 		fp.append("오브젝트 수 x%.2f" % (1.0 + Rules.crowd_bonus(main.towers.get_child_count())))
 	if dmg_mul != 1.0:
 		fp.append("특성 x%.2f" % dmg_mul)
-	if main and _abilities_port.on_ley(self):
+	if main and _abilities_port.ley_kind_of(self) == BinduAbilities.LEY_DMG:
 		fp.append("기맥 x%.2f" % (1.0 + Rules.t("ley_dmg")))
+	if ley_k(BinduAbilities.LEY_RX) != 1.0:
+		fp.append("기맥 반응 x%.2f" % ley_k(BinduAbilities.LEY_RX))
 	out.append(["  피해 배율: " + " · ".join(fp) + " (공명·강화·패치 포함 x%.2f)" % f, dim])
 	if shots > 1.0:
 		out.append(["한 번에 %.2f개 (다중 발사)" % shots if pattern != "wall" else "벽 최대 %d개 (다중 발사)" % (2 + roundi(mf("multi"))), Color(1, 0.85, 0.45)])
@@ -658,7 +674,7 @@ func dmg_factors() -> Dictionary:
 		mul.append(["오브젝트 %d개" % main.towers.get_child_count(), 1.0 + Rules.crowd_bonus(main.towers.get_child_count()), "i:crowd"])
 	if dmg_mul != 1.0:
 		mul.append(["특성", dmg_mul, "k:perk"])
-	if main and _abilities_port.on_ley(self):
+	if main and _abilities_port.ley_kind_of(self) == BinduAbilities.LEY_DMG:
 		mul.append(["기맥 위", 1.0 + Rules.t("ley_dmg"), "k:link"])
 	return {"chain": chain, "mul": mul, "f": hc["f"]}
 
@@ -710,7 +726,7 @@ static func far_start_of(pat: String, l: int, total: int, size_n: float) -> floa
 
 
 func far_start() -> float:
-	return far_start_of(pattern, plv, total_level(), mf("size"))
+	return far_start_of(pattern, plv, total_level(), mf("size")) * ley_k(BinduAbilities.LEY_REACH)
 
 
 ## 크기 강화 배율.
@@ -777,8 +793,10 @@ func dmg_factor(rx := false) -> float:
 	f *= MapRule.tower_mul(elements, pattern)  # 맵 친화 속성·공격방식
 	if main and on_lane():
 		f *= 1.0 + Rules.t("map_cross_dmg")  # 십자로: 길목에서 길 따라 겨눔
-	if main and _abilities_port.on_ley(self):
-		f *= 1.0 + Rules.t("ley_dmg")  # 기맥 위
+	if main:
+		f *= _abilities_port.ley_k(self, BinduAbilities.LEY_DMG)  # 기맥(피해) 위
+		if rx:
+			f *= _abilities_port.ley_k(self, BinduAbilities.LEY_RX)  # 기맥(반응 피해) 위
 	return f
 
 
@@ -846,8 +864,8 @@ func breakdown() -> Dictionary:
 		fs.append(["mod:multi", log((1 + mn("multi")) * multi_k())])
 	if dmg_mul * spd_mul > 1.0:
 		fs.append(["etc:perk", log(dmg_mul * spd_mul)])
-	if main and _abilities_port.on_ley(self):
-		fs.append(["etc:ley", log(1.0 + Rules.t("ley_dmg"))])
+	if main and _abilities_port.ley_kind_of(self) in [BinduAbilities.LEY_DMG, BinduAbilities.LEY_SPD]:
+		fs.append(["etc:ley", log(1.0 + Rules.t(BinduAbilities.LEY_KEYS[_abilities_port.ley_kind_of(self)]))])
 	for id in mods:  # 강화 보정표로 늘어난 몫은 그 강화로 (줄어든 몫은 0 이하라 아래에서 빠짐)
 		fs.append(["mod:" + id, log(Pat.mod_fix(pattern, id, mf(id)))])
 	var sum := 0.0
@@ -1802,7 +1820,7 @@ func reflex_range(toward := Vector2.ZERO) -> float:
 	if Rules.t("auto_aim") > 0.0 and pattern in FAR_PATS:
 		return FAR
 	var weather := MapRule.wind_k(toward, MapRule.wind_dir(main.lanes)) if main and MapRule.on() else 1.0
-	return reflex_range_of(pattern, plv, total_level(), mf("size"), 0.0, mf("homing"), mf("multi"), weather)
+	return reflex_range_of(pattern, plv, total_level(), mf("size"), 0.0, mf("homing"), mf("multi"), weather) * ley_k(BinduAbilities.LEY_REACH)
 
 
 ## 지키는 곳까지 남은 거리: 중앙까지, 회랑 맵은 문(세로선)까지 가로 거리.

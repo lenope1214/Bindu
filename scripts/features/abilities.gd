@@ -7,56 +7,174 @@ func leys_on() -> bool:
 	return Rules.t("ley_on") > 0.0 and session.mp_mode == "" and OS.get_environment("LEY") != "0"  # 봇 비교용: LEY=0이면 끔
 
 
-## 새 판: 중앙에서 150~360, 가장자리에서 90 넘게, 서로 220 넘게 떨어진 자리. 회랑은 문에서 150 넘게.
+## 기맥 종류 (2026-12-04): 자리마다 효과가 다르다. 0 피해 · 1 공격 속도 · 2 사거리 · 3 특수 반응 피해.
+const LEY_DMG := 0
+const LEY_SPD := 1
+const LEY_REACH := 2
+const LEY_RX := 3
+const LEY_NAMES := ["피해", "공격 속도", "사거리", "반응 피해"]
+const LEY_KEYS := ["ley_dmg", "ley_spd", "ley_reach", "ley_rx"]
+const LEY_GLYPH := ["dmg", "rate", "range", "rx"]
+const LEY_COLORS := [Color(1.0, 0.55, 0.4), Color(1.0, 0.85, 0.35), Color(0.55, 0.95, 0.6), Color(0.8, 0.6, 1.0)]
+
+
+## 새 판: ley_n곳을 전장 넓게(중앙에서 150 넘게, 가장자리 90 안쪽) 방향을 나눠 하나씩, 서로 200 넘게 떨어뜨려 뽑는다.
+## 거리는 전장 가로 1280 기준이라 전장이 커지면 같이 커진다. 회랑은 길 안에서 가로로 고르게.
+## 자리마다 종류(네 가지가 적어도 한 번씩), 켜지는 차례(ley_order)도 판 번호로 정한다.
 func _ley_new_run() -> void:
 	var session: BinduSession = self.session
 	session.ley = []
+	session.ley_kind = []
+	session.ley_order = []
 	if not leys_on():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(session.run_id + "ley")
 	var fr := session.combat_system.field_rect().grow(-90.0)
 	var c := session.viewport_system.core()
-	var n := int(Rules.t("ley_n"))
-	for tries in 400:
+	var sc := session.combat_system.field_rect().size.x / 1232.0  # 1280 - 2 x (반지름 18 + 6)
+	var n := maxi(1, int(Rules.t("ley_n")))
+	var near := 150.0 * sc
+	var sep := 200.0 * sc
+	var line := Meta.map_id == "line"
+	var rot := rng.randf() * TAU
+	for k in n:
+		for tries in 300:
+			var p: Vector2
+			if line:
+				# 회랑: 문에서 near 넘게, 길 길이를 n칸으로 나눠 칸마다 하나
+				var x0 := c.x + signf(session.viewport_system.center().x - c.x) * near
+				var x1 := fr.end.x if x0 > c.x else fr.position.x
+				var t := (k + rng.randf_range(0.15, 0.85)) / n
+				p = Vector2(lerpf(x0, x1, t), c.y + rng.randf_range(-BinduSession.LINE_HALF + 50.0, BinduSession.LINE_HALF - 50.0))
+			else:
+				var a := rot + TAU * (k + rng.randf_range(0.1, 0.9)) / n
+				p = c + Vector2.from_angle(a) * rng.randf_range(near, 900.0 * sc)
+				if not fr.has_point(p):
+					continue
+			if session.ley.any(func(q): return q.distance_to(p) < sep):
+				continue
+			session.ley.append(p)
+			break
+	for tries in 600:  # 방향 칸에서 못 뽑은 자리는 아무 데나
 		if session.ley.size() >= n:
 			break
 		var p := Vector2(rng.randf_range(fr.position.x, fr.end.x), rng.randf_range(fr.position.y, fr.end.y))
-		if Meta.map_id == "line":
-			p.y = c.y + rng.randf_range(-BinduSession.LINE_HALF + 50.0, BinduSession.LINE_HALF - 50.0)  # 회랑: 길 안에만
-		var d := absf(p.x - c.x) if Meta.map_id == "line" else p.distance_to(c)
-		if d < 150.0 or (Meta.map_id != "line" and d > 360.0):
-			continue
-		if session.ley.any(func(q): return q.distance_to(p) < 220.0):
+		if line:
+			p.y = c.y + rng.randf_range(-BinduSession.LINE_HALF + 50.0, BinduSession.LINE_HALF - 50.0)
+		var d := absf(p.x - c.x) if line else p.distance_to(c)
+		if d < near or session.ley.any(func(q): return q.distance_to(p) < sep):
 			continue
 		session.ley.append(p)
+	var kinds := [LEY_DMG, LEY_SPD, LEY_REACH, LEY_RX]
+	while kinds.size() < session.ley.size():
+		kinds.append(rng.randi_range(0, 3))
+	_shuffle(kinds, rng)
+	for i in session.ley.size():
+		session.ley_kind.append(kinds[i])
+		session.ley_order.append(i)
+	_shuffle(session.ley_order, rng)
 
 
-## 이 오브젝트가 기맥 위인가: 어느 자리에서 ley_r 안이고, 그 자리에 가장 가까운 오브젝트.
+static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
+func ley_kind_at(i: int) -> int:
+	var session: BinduSession = self.session
+	return session.ley_kind[i] if i < session.ley_kind.size() and session.ley_kind[i] in [0, 1, 2, 3] else LEY_DMG
+
+
+## 지금 싸우는(쉬는 시간이면 다음) 웨이브 번호.
+func ley_wave() -> int:
+	var session: BinduSession = self.session
+	return session.wave if session.phase == BinduSession.Phase.WAVE else session.wave + 1
+
+
+## 웨이브 w에 켜진 자리 번호들. ley_cycle 웨이브마다 차례(ley_order)에서 하나 꺼지고 다음 하나가 켜진다.
+## 차례가 없거나(예전 저장·점검) 자리가 ley_live 이하면 모두 켜짐.
+func ley_live_at(w: int) -> Array:
+	var session: BinduSession = self.session
+	var n := session.ley.size()
+	var live := int(Rules.t("ley_live"))
+	var cyc := int(Rules.t("ley_cycle"))
+	if live <= 0 or n <= live or session.ley_order.size() != n:
+		return range(n)
+	var k := maxi(0, w - 1) / cyc if cyc > 0 else 0
+	var out := []
+	for j in live:
+		out.append(int(session.ley_order[(k + j) % n]))
+	return out
+
+
+func ley_live() -> Array:
+	return ley_live_at(ley_wave())
+
+
+## 다음 웨이브에 바뀌면 [꺼질 자리, 켜질 자리], 아니면 [].
+func ley_soon() -> Array:
+	var now := ley_live()
+	var nxt := ley_live_at(ley_wave() + 1)
+	var off := now.filter(func(i): return not i in nxt)
+	var on := nxt.filter(func(i): return not i in now)
+	if off.is_empty() and on.is_empty():
+		return []
+	return [off, on]
+
+
+## 켜진 자리 좌표 (튜토리얼·안내용).
+func ley_live_pts() -> Array:
+	var session: BinduSession = self.session
+	return ley_live().map(func(i): return session.ley[i])
+
+
+## 이 오브젝트가 받는 기맥 종류 (-1 없음): 켜진 자리 ley_r 안이고, 그 자리에 가장 가까운 오브젝트.
 ## 한 시뮬 단계 안에서는 맞을 때마다 다시 세지 않는다(ley_memo: sim_id → 결과).
 var ley_memo := {}
 var ley_memo_id := -1
 
 
-func on_ley(t: Node) -> bool:
+func ley_kind_of(t: Node) -> int:
 	var session: BinduSession = self.session
 	if session.ley.is_empty():
-		return false
+		return -1
 	if session.phase == BinduSession.Phase.WAVE:
 		if ley_memo_id != session.sim_id:
 			ley_memo_id = session.sim_id
 			ley_memo = {}
 		var id := t.get_instance_id()
 		if not ley_memo.has(id):
-			ley_memo[id] = _on_ley(t)
+			ley_memo[id] = _ley_kind_of(t)
 		return ley_memo[id]
-	return _on_ley(t)
+	return _ley_kind_of(t)
 
 
-func _on_ley(t: Node) -> bool:
+func on_ley(t: Node) -> bool:
+	return ley_kind_of(t) >= 0
+
+
+## 기맥 종류 kind의 배율 (그 종류 기맥 위가 아니면 1).
+func ley_k(t: Node, kind: int) -> float:
+	return 1.0 + Rules.t(LEY_KEYS[kind]) if ley_kind_of(t) == kind else 1.0
+
+
+## 정보창 한 줄 ("기맥 공격 속도 +15%"), 기맥 위가 아니면 "".
+func ley_text(t: Node) -> String:
+	var k := ley_kind_of(t)
+	if k < 0:
+		return ""
+	return "기맥 %s +%d%%" % [LEY_NAMES[k], roundi(Rules.t(LEY_KEYS[k]) * 100.0)]
+
+
+func _ley_kind_of(t: Node) -> int:
 	var session: BinduSession = self.session
 	var r := Rules.t("ley_r")
-	for p in session.ley:
+	for i in ley_live():
+		var p: Vector2 = session.ley[i]
 		if t.position.distance_to(p) >= r:
 			continue
 		var mine := true
@@ -65,26 +183,52 @@ func _on_ley(t: Node) -> bool:
 				mine = false
 				break
 		if mine:
-			return true
-	return false
+			return ley_kind_at(i)
+	return -1
 
 
+## 켜진 자리: 청록 고리 + 가운데 종류 그림(종류 색). 꺼진 자리: 옅은 회색 고리.
+## 다음 웨이브에 켜질 자리는 점선 청록 고리, 꺼질 자리는 깜빡인다.
 func _draw_ley() -> void:
 	var session: BinduSession = self.session
+	if session.ley.is_empty():
+		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var r := Rules.t("ley_r")
-	for p in session.ley:
+	var live := ley_live()
+	var soon := ley_soon()
+	var off_soon: Array = soon[0] if not soon.is_empty() else []
+	var on_soon: Array = soon[1] if not soon.is_empty() else []
+	for i in session.ley.size():
+		var p: Vector2 = session.ley[i]
+		var kc: Color = LEY_COLORS[ley_kind_at(i)]
+		if not i in live:
+			if i in on_soon:
+				var a2 := 0.55 + 0.3 * sin(now * 4.0)
+				for k in 12:
+					var a0 := TAU * k / 12.0 + now * 0.6
+					session.draw_arc(p, r, a0, a0 + 0.26, 4, Color(BinduSession.BUILD_COLOR, a2), 2.0)
+				Glyph.ui(session, LEY_GLYPH[ley_kind_at(i)], p, 9.0, Color(kc, a2))
+			else:
+				session.draw_arc(p, r, 0, TAU, 32, Color(0.6, 0.65, 0.7, 0.18), 1.5)
+				Glyph.ui(session, LEY_GLYPH[ley_kind_at(i)], p, 8.0, Color(0.6, 0.65, 0.7, 0.25))
+			continue
 		var used := false
 		for t in session.towers.get_children():
 			if t.position.distance_to(p) < r:
 				used = true
 				break
 		var a := 0.5 + 0.2 * sin(now * 2.0 + p.x * 0.01)
+		if i in off_soon:
+			a *= 0.35 + 0.65 * absf(sin(now * 5.0))  # 다음 웨이브에 꺼짐: 깜빡
 		session.draw_circle(p, r, Color(BinduSession.BUILD_COLOR, 0.08 if not used else 0.16))
 		for k in 6:
 			var a0 := TAU * k / 6.0 + now * 0.4
 			session.draw_arc(p, r, a0, a0 + 0.6, 6, Color(BinduSession.BUILD_COLOR, a if not used else 0.9), 2.0)
-		session.draw_circle(p, 3.0, Color(BinduSession.BUILD_COLOR, a))
+		if not used:
+			Glyph.ui(session, LEY_GLYPH[ley_kind_at(i)], p, 13.0, Color(kc, 0.5 + a * 0.5))
+		else:
+			Glyph.ui(session, LEY_GLYPH[ley_kind_at(i)], p + Vector2(r * 0.72, -r * 0.72), 7.0, kc)
 
 
 # ---------- 중앙 기술 (Skill) ----------

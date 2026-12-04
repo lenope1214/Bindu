@@ -72,7 +72,7 @@ const TOPICS := [
 		{"pic": "skill", "pc": "웨이브 중에 아래 기술 버튼(1·2 키)을 누르고 쓸 곳을 클릭해요. 집중: 오브젝트 하나 공격 속도 2배. 붙잡기: 둘레 구체를 잠깐 멈춤. 낙인: 둘레 구체가 받는 피해 +30%.",
 			"touch": "웨이브 중에 아래 기술 버튼을 누르고 쓸 곳을 눌러요. 집중: 오브젝트 하나 공격 속도 2배. 붙잡기: 둘레 구체를 잠깐 멈춤. 낙인: 둘레 구체가 받는 피해 +30%."},
 		{"pic": "skill_set", "pc": "일반 판 준비 화면에서 기술 두 개 묶음을 골라요. 쓰고 나면 몇 초 뒤에 다시 쓸 수 있고, 웨이브를 시작하면 다시 차요. 설정에서 자동 사용을 켤 수 있어요."},
-		{"pic": "ley", "pc": "판마다 전장에 청록 고리(기맥) 세 곳이 생겨요. 그 위에 놓은 오브젝트는 피해 +15%예요. 자리마다 가장 가까운 오브젝트 하나만 받아요."},
+		{"pic": "ley", "pc": "판마다 전장에 기맥 다섯 곳이 생기고 그중 세 곳이 청록 고리로 켜져요. 켜진 고리 위 오브젝트는 가운데 그림대로 피해·공격 속도 +15%, 사거리 +20%, 반응 피해 +25%를 받아요. 자리마다 가장 가까운 오브젝트 하나만 받아요. 10웨이브마다 켜진 고리 하나가 꺼지고 회색 고리 하나가 켜져요. 바뀌기 한 웨이브 전부터 꺼질 고리는 깜빡이고 켜질 고리는 점선으로 보여요."},
 	]},
 	{"id": "score", "name": "점수·콤보·규칙·모드", "pages": [
 		{"pic": "combo", "pc": "구체를 잡으면 점수가 올라요. 3초 안에 다음 구체를 잡으면 콤보가 이어져 처치 점수가 10%씩 늘고, 콤보 20부터는 3배예요."},
@@ -972,16 +972,30 @@ func _pic_skill() -> void:
 
 func _pic_ley() -> void:
 	var col := Color(0.55, 0.95, 0.95)
-	for i in 3:
-		var p := P(130 + i * 160, 100 + (i % 2) * 40)
+	# 켜진 고리 셋(종류 그림), 꺼진 고리 하나, 다음에 켜질 점선 고리 하나
+	for i in 5:
+		var p := P(80 + i * 120, 100 + (i % 2) * 40)
+		var kind: int = [0, 1, 2, 3, 1][i]
+		var kc: Color = BinduAbilities.LEY_COLORS[kind]
+		if i == 3:
+			pic.draw_arc(p, 34 * _s, 0, TAU, 32, Color(0.6, 0.65, 0.7, 0.3), 1.5 * _s)
+			Glyph.ui(pic, BinduAbilities.LEY_GLYPH[kind], p, 9 * _s, Color(0.6, 0.65, 0.7, 0.4))
+			_txt(p + Vector2(0, 52) * _s, "꺼짐", 14, DIM)
+			continue
+		if i == 4:
+			for k in 12:
+				var a1 := TAU * k / 12.0 + t * 0.6
+				pic.draw_arc(p, 34 * _s, a1, a1 + 0.26, 4, Color(col, 0.7), 2 * _s)
+			Glyph.ui(pic, BinduAbilities.LEY_GLYPH[kind], p, 9 * _s, Color(kc, 0.7))
+			_txt(p + Vector2(0, 52) * _s, "다음에 켜짐", 14, col)
+			continue
 		pic.draw_circle(p, 34 * _s, Color(col, 0.12))
 		for k in 6:
 			var a0 := TAU * k / 6.0 + t * 0.4
 			pic.draw_arc(p, 34 * _s, a0, a0 + 0.6, 6, Color(col, 0.7), 2 * _s)
-		if i == 1:
-			_tower(p, [_ec(Elem.SOUL)], Vector2.UP)
-			_txt(p + Vector2(0, 52) * _s, "피해 +15%", 14, col)
-	_txt(P(320, 215), "기맥: 판마다 자리가 바뀜", 14, DIM)
+		Glyph.ui(pic, BinduAbilities.LEY_GLYPH[kind], p, 11 * _s, kc)
+		_txt(p + Vector2(0, 52) * _s, "%s +%d%%" % [BinduAbilities.LEY_NAMES[kind], roundi(Rules.t(BinduAbilities.LEY_KEYS[kind]) * 100)], 14, kc)
+	_txt(P(320, 215), "기맥: 판마다 자리·종류가 바뀌고, 10웨이브마다 하나씩 옮겨 감", 14, DIM)
 
 
 func _pic_skill_set() -> void:

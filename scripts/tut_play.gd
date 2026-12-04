@@ -72,8 +72,8 @@ const STEPS := [
 		"pc": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 오브젝트 하나를 그 길 쪽으로 돌려 보세요",
 		"touch": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 오브젝트 하나를 그 길 쪽으로 돌려 보세요"},
 	{"id": "ley", "ch": 2, "rest": 4, "when": "rest", "name": "기맥",
-		"pc": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 그 위에선 피해가 늘어요",
-		"touch": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 그 위에선 피해가 늘어요"},
+		"pc": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 가운데 그림에 따라 피해·공격 속도·사거리·반응 피해가 늘어요",
+		"touch": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 가운데 그림에 따라 피해·공격 속도·사거리·반응 피해가 늘어요"},
 	{"id": "skill", "ch": 2, "rest": 5, "when": "wave", "name": "중앙 기술",
 		"pc": "아래 기술 버튼(1·2)을 눌러 쓸 곳을 클릭하세요. 집중은 오브젝트, 붙잡기는 구체 무리 위에",
 		"touch": "아래 기술 버튼을 누르고 쓸 곳을 누르세요. 집중은 오브젝트, 붙잡기는 구체 무리 위에"},
@@ -724,7 +724,7 @@ func _do_skip(instant: bool) -> void:
 			if not m.ley.is_empty():
 				var f := _first(Elem.FIRE)
 				if f:
-					f.position = m.ley[0]
+					f.position = m.abilities_system.ley_live_pts()[0]
 					f.queue_redraw()
 		"skill":
 			for id in m.skill_ids:
@@ -1217,7 +1217,7 @@ func _draw_marks() -> void:
 			if _touch():
 				_box(m.detail_btn)
 		"ley":
-			for p in m.ley:
+			for p in m.abilities_system.ley_live_pts():
 				_ring(_world_to_ui(p), 44.0 * z, Color(0.3, 0.95, 0.85))
 		"skill":
 			for b in m.skill_btns:

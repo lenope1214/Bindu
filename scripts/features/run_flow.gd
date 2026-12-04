@@ -141,6 +141,11 @@ func _new_rest() -> void:
 		if session.wave > 0:
 			for msg in Vary.rest(session.wave):
 				session.hud_system._show_toast(msg)
+			var ley_was: Array = session.abilities_system.ley_live_at(session.wave)
+			if session.ley.size() > 0 and ley_was != session.abilities_system.ley_live_at(session.wave + 1):
+				session.hud_system._show_toast("기맥이 옮겨 갔어요: 고리 하나가 꺼지고 새 고리가 켜졌어요")
+			elif session.ley.size() > 0 and session.abilities_system.ley_live_at(session.wave + 1) != session.abilities_system.ley_live_at(session.wave + 2):
+				session.hud_system._show_toast("다음 웨이브 뒤 기맥 하나가 옮겨 가요 (깜빡이는 고리 → 점선 고리)")
 			if MapRule.is_map("spiral") and session.wave % 5 == 0:
 				session.hud_system._show_toast("회오리: 다음 웨이브부터 회전 방향이 반대로 바뀌어요")
 		session.waves_system._roll_lanes()

@@ -49,7 +49,7 @@ func _capture_cfg() -> ConfigFile:
 		"state": ("fork" if session.fork_pick else "perk") if session.perk_mode else ("ready" if session.phase == BinduSession.Phase.READY else "choose"),
 		"offer": session.offer, "perk_offer": session.perk_offer.map(func(pk): return pk["id"]), "towers": list,
 		"log": session.run_log, "leaks": session.leak_log, "game_secs": session.run_game, "real_secs": session.run_real, "wave_time": session.wave_time, "run_id": session.run_id,
-		"tutor": session.tutor, "tutor_given": session.tutor_given.keys(), "grow": session.legacy_grow, "skill_set": session.skill_set, "skill_used": session.skill_used, "ley": session.ley.map(func(p): return [p.x, p.y]),
+		"tutor": session.tutor, "tutor_given": session.tutor_given.keys(), "grow": session.legacy_grow, "skill_set": session.skill_set, "skill_used": session.skill_used, "ley": session.ley.map(func(p): return [p.x, p.y]), "ley_kind": session.ley_kind, "ley_order": session.ley_order,
 	}
 	var cfg := ConfigFile.new()
 	for k in vals:
@@ -237,10 +237,24 @@ func _restore_info(info: Dictionary) -> void:
 	Vary.load_from(g.call("vary", {}))
 	session.abilities_system._skills_new_run(int(g.call("skill_set", 0)))
 	session.ley = []
+	session.ley_kind = []
+	session.ley_order = []
 	if session.abilities_system.leys_on():
 		for q in g.call("ley", []):
 			if q is Array and q.size() == 2 and (q[0] is float or q[0] is int) and (q[1] is float or q[1] is int):
 				session.ley.append(Vector2(q[0], q[1]).clamp(session.combat_system.field_rect().position, session.combat_system.field_rect().end))
+		# 기맥 종류·켜지는 차례 (2026-12-04). 예전 저장은 없어서 모두 피해·모두 켜짐
+		var kinds: Variant = g.call("ley_kind", [])
+		if kinds is Array and kinds.size() == session.ley.size() and kinds.all(func(k): return (k is int or k is float) and int(k) in [0, 1, 2, 3]):
+			session.ley_kind = kinds.map(func(k): return int(k))
+		var order: Variant = g.call("ley_order", [])
+		if order is Array and order.size() == session.ley.size() and order.all(func(k): return (k is int or k is float) and int(k) >= 0 and int(k) < session.ley.size()):
+			var o: Array = order.map(func(k): return int(k))
+			var uniq := {}
+			for k in o:
+				uniq[k] = true
+			if uniq.size() == o.size():
+				session.ley_order = o
 	session.skill_used = maxi(0, int(g.call("skill_used", 0)))
 	# 미리 뽑아 둔 보스 (없거나 형식이 다르면 새로 뽑음)
 	var bp: Variant = g.call("boss", {})

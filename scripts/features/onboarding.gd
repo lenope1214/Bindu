@@ -144,7 +144,7 @@ func _guide(id: String, text: String) -> void:
 		"boss": "다음 웨이브에 보스가 와요. 분홍 경로를 확인하세요.",
 		"resist": "저항 속성 외의 공격도 준비하세요.",
 		"sturdy": "굳센 구체는 이동 방해에 강해요.",
-		"ley": "청록 고리 위 오브젝트는 피해가 늘어요.",
+		"ley": "청록 고리 위 오브젝트는 그림대로 강해져요.",
 		"jam": "방해 구체가 와요. 오브젝트를 나눠 배치하세요.",
 		"pat": "새 공격방식: 직선탄 오브젝트에 넣어 공격을 바꿔요.",
 		"mod": "새 강화: 오브젝트에 넣어 공격을 강화해요.",
@@ -178,7 +178,7 @@ func _rest_guides() -> void:
 	if session.wave_resist >= 0:
 		_guide("resist", "저항 구체(점선 고리)가 섞여 와요. 다음 웨이브는 %s 속성 피해를 덜 받으니 다른 속성 오브젝트도 길목에 두세요" % Elem.NAMES[session.wave_resist])
 	if not session.ley.is_empty():
-		_guide("ley", "청록 고리는 기맥이에요. 그 위에 놓은 오브젝트는 피해 +%d%% (자리마다 가장 가까운 하나)" % roundi(Rules.t("ley_dmg") * 100))
+		_guide("ley", "청록 고리는 기맥이에요. 가운데 그림에 따라 피해·공격 속도 +%d%%, 사거리 +%d%%, 반응 피해 +%d%% (자리마다 가장 가까운 하나). %d웨이브마다 켜진 고리 하나가 꺼지고 회색 고리 하나가 켜져요" % [roundi(Rules.t("ley_dmg") * 100), roundi(Rules.t("ley_reach") * 100), roundi(Rules.t("ley_rx") * 100), int(Rules.t("ley_cycle"))])
 	if session.spawning_system.jams_on() and session.wave + 1 >= session.jam_from("shade"):
 		_guide("jam", "방해 구체가 섞여 와요. 그림자·표적은 오브젝트를 잠깐 멈추고, 흡수는 공격 속도를 빼앗아요. 오브젝트를 여러 곳에 나눠 두면 덜 막혀요")
 	if session.wave + 1 >= Rules.sturdy_from:

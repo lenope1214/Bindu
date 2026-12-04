@@ -759,6 +759,8 @@ const EASY_NOTICE_KEY := "easy_board"  # user://device.cfg [notice]: 다시 보�
 
 ## 쉽게 모드 안내 상자: 모드 창 맨 위에 뜬다 (판 시작은 막지 않음).
 var ley: Array = []  # 기맥 자리 (전장 좌표)
+var ley_kind: Array = []  # 자리마다 기맥 종류 (BinduAbilities.LEY_*), 없으면 피해
+var ley_order: Array = []  # 켜지는 차례 (자리 번호). ley_cycle 웨이브마다 하나씩 밀린다
 
 
 static func lane_spread(w: int) -> float:

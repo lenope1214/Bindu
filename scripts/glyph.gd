@@ -308,6 +308,8 @@ static func ui(ci: CanvasItem, id: String, c: Vector2, s: float, k: Color) -> vo
 			ci.draw_line(c + Vector2(-s * 0.7, s * 0.05), c + Vector2(-s * 0.05, s * 0.7), k, w * 1.4)
 		"rate":
 			Icons.draw(ci, "speed", c, s * 0.85, k)
+		"rx":
+			kind(ci, "rx", c, s, k)
 		"range":
 			ci.draw_arc(c, s * 0.9, 0, TAU, 20, Color(k, 0.6), w * 0.8)
 			ci.draw_line(c, c + Vector2(s * 0.9, 0), k, w)

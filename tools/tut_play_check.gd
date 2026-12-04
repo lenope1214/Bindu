@@ -173,7 +173,7 @@ func _act() -> void:
 			main.touch_ui = cur_touch
 		"ley":
 			if not main.ley.is_empty():
-				fire.position = main.ley[0]
+				fire.position = main.abilities_system.ley_live_pts()[0]
 		"skill":
 			for id in main.skill_ids:
 				var p: Variant = Skill.auto_target(main, id)
