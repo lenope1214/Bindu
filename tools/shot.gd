@@ -226,7 +226,15 @@ func _initialize():
 			main.game_speed = 1.0
 			main.turbo_lv = 0
 			main.run_flow_system._update_speed_btn()
-			main.perks_system._start_perk(),
+			# 쉬는 시간 갈림길: 방식 2개 → 왕관 손질·깜깜이·새 터 선택지
+			for o in main.orbs.get_children(): o.free()
+			main.wave_active = false; main.phase = main.Phase.CHOOSE; main.picks_left = 1; main.fork_kind = ""
+			main.perk_offer = [main.cards_system.fork_option("crown"), main.cards_system.fork_option("bundle")]
+			main.fork_pick = true; main.perk_rerolls = 0; main.perks_system._show_perks(),
+		func(): _snap("fork"); main.cards_system.on_fork(main.cards_system.fork_option("crown")),
+		func(): _snap("fork_crown"); main.cards_system.on_fork(main.cards_system.fork_option("blind")),
+		func(): _snap("fork_blind"); main.cards_system.on_fork(main.cards_system.fork_option("newland")),
+		func(): _snap("fork_newland"); main.fork_kind = ""; main.fork_queue = []; main.perks_system._start_perk(),
 		func():
 			_snap("perks")
 			# 운명의 동전 연출: 장면마다 멈춰 두고 찍는다 (공중 → 떨어지는 중 → 모서리 → 결과 → 새 특성)

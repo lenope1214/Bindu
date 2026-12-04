@@ -656,7 +656,7 @@ func tick() -> void:
 	game.field_overlay_system._update_choice_header()
 	game.choice_header.visible = game.choice_header.visible and cards
 	state.visible = cards and not game.choice_header.visible
-	state.text = "특성 선택 · 하나 선택"
+	state.text = "갈림길 · 카드 받을 방식 선택" if game.fork_pick else "특성 선택 · 하나 선택"
 	state.position = Vector2(12, 9)
 	if game.choice_header.visible:
 		_top_left(game.choice_header)
@@ -1197,7 +1197,7 @@ func draw_card(b: Button, col: Color) -> void:
 				line = line.left(-1)
 			line += "…"
 		b.draw_string(font, Vector2(14, body_y + lh * i), line, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 28, fs_body, Color("d2dae6"))
-	var foot := "특성 · 길게 누르면 자세히" if game.touch_ui else "특성 · 올리면 오른쪽에 자세히"
+	var foot := ("갈림길" if game.fork_pick else "특성") + (" · 길게 누르면 자세히" if game.touch_ui else " · 올리면 오른쪽에 자세히")
 	var destinations: Array = b.get_meta("card_foot", [])
 	if not destinations.is_empty():
 		foot = " · ".join(destinations.map(func(it): return it[1]))

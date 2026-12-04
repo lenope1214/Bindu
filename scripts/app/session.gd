@@ -276,6 +276,10 @@ var bank_picks: Array = []  # 미룬 고르기. 값은 쌓은 쉬는 시간의 �
 var bank_rerolls := 0
 var perk_rerolls := 0  # 특성 선택 새로고침: 특성 고를 때마다 1번 (카드 새로고침과 따로)
 var bank_perks := 0  # 미룬 특성 고르기
+## 쉬는 시간 갈림길 (2026-12-04): 쉬는 시간 첫 고르기 전에 고르는 방식 2개 중 하나를 고른다 (cards.gd start_fork)
+var fork_pick := false  # 특성 고르기 화면(perk_mode)을 빌려 갈림길 선택지를 보여 주는 중
+var fork_kind := ""  # 이번 쉬는 시간에 고른 방식: "" | normal | crown | newland | blind | bundle
+var fork_queue: Array = []  # 묶음으로 받은 카드 중 아직 안 놓은 것
 var coin_next := ""  # 운명의 동전을 던진 뒤 다음 특성: "double"(앞면) | "reroll"(뒷면) | ""
 ## 동전 연출: 0 없음, 1 공중에서 회전(누르면 떨어짐, 1초 뒤 자동), 2 떨어지며 느려짐, 3 모서리로 서서 흔들림, 4 쓰러져 결과.
 ## 결과(coin_next)는 던질 때 정해지고 연출은 보여 주기만 한다. 실제 시간으로 흐름(배속 무관). 자동 점검(headless)은 건너뜀

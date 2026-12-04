@@ -132,6 +132,9 @@ func _show_perks() -> void:
 	session.cards_hidden = false
 	session.choice_box.visible = true
 	session.cards_system._update_reroll_btn()
+	if session.fork_pick:
+		session.hint.text = session.ui_layout_system._th("이번 쉬는 시간에 카드를 받을 방식을 하나 고르세요")
+		return
 	match session.coin_next:
 		"double": session.hint.text = session.ui_layout_system._th("동전 앞면! 고르는 특성이 두 번 적용돼요")
 		"reroll": session.hint.text = session.ui_layout_system._th("동전 뒷면! 고르는 특성에 더해 이번 쉬는 시간 새로고침 +%d" % int(_perk_val("coin")))
@@ -141,6 +144,9 @@ func _show_perks() -> void:
 func _on_perk(pk: Dictionary) -> void:
 	var session: BinduSession = self.session
 	if not session.perk_mode or session.coin_stage > 0:
+		return
+	if session.fork_pick:
+		session.cards_system.on_fork(pk)  # 쉬는 시간 갈림길
 		return
 	session.cards_system.clear_edit_history()
 	session.perk_mode = false

@@ -65,6 +65,10 @@ func _make_choices() -> void:
 		return
 	clear_edit_history()
 	session.offer.clear()
+	if not session.fork_kind in ["", "normal"] and _fork_offer():
+		_show_offer()  # 쉬는 시간 갈림길: 고른 방식대로 낸 선택지
+		session.onboarding_system._card_guides()
+		return
 	var guard := 0
 	var want := offer_n()
 	while session.offer.size() < want and guard < 80:
@@ -216,7 +220,7 @@ func _show_offer() -> void:
 	for c in session.choice_box.get_children():
 		c.queue_free()
 	for i in session.offer.size():
-		var button := _card_button(session.offer[i], i + 1)
+		var button := _blind_button(session.offer[i], i + 1) if session.offer[i].get("blind", false) else _card_button(session.offer[i], i + 1)
 		session.choice_box.add_child(button)
 		if session.offer[i] == last_preview:
 			retained = button
@@ -351,10 +355,10 @@ func _card_content(card: Dictionary, lvl: int) -> Dictionary:
 			var e: int = card["e"]
 			head["name"] = Elem.NAMES[e]
 			head["e"] = e
-			if card["lv"] == 2:
-				head["lv"] = "Lv2"
+			if card["lv"] >= 2:
+				head["lv"] = "Lv%d" % card["lv"]
 			rows = [{"i": "rider", "t": "효과 · " + Elem.rider(e), "al": 0}, {"i": "trait", "t": "특징 · " + Elem.TRAIT[e], "al": 0}]
-			foot = [["place_new", "새 오브젝트"], ["place_on", "겹치기" + (" %d종" % Rules.max_elems if Rules.max_elems < Rules.NO_CAP else "")]]
+			foot = [["place_new", "새 오브젝트" + (" Lv+%d" % card["new_lv"] if card.get("new_lv", 0) > 0 else "")], ["place_on", "겹치기" + (" %d종" % Rules.max_elems if Rules.max_elems < Rules.NO_CAP else "")]]
 			var cf := session.waves_system._combo_parts(e)
 			if not cf["els"].is_empty():
 				rows.append({"els": cf["els"]})
@@ -652,6 +656,9 @@ func _on_reroll() -> void:
 	if session.perk_mode:
 		_perk_reroll()
 		return
+	if session.fork_kind == "bundle" and not session.fork_queue.is_empty():
+		session.hud_system._show_toast("묶음으로 받은 카드는 바꿀 수 없어요")
+		return
 	if session.rerolls_left <= 0:
 		session.hud_system._show_toast("이번 쉬는 시간의 새로고침을 다 썼어요")  # Q를 눌러도 아무 일이 없던 것
 		return
@@ -721,7 +728,7 @@ func _update_reroll_btn() -> void:
 		session.reroll_btn.tooltip_text = "특성 새로고침 (Q): 이번 특성 선택에 %d번 남음" % session.perk_rerolls
 		return
 	session.reroll_btn.visible = not session.cards_hidden
-	session.reroll_btn.disabled = session.rerolls_left <= 0
+	session.reroll_btn.disabled = session.rerolls_left <= 0 or session.fork_kind == "bundle" and not session.fork_queue.is_empty()
 	session.reroll_btn.text = "다시 뽑기 %d" % session.rerolls_left
 	session.reroll_btn.tooltip_text = "선택지 새로고침 (Q): 이번 쉬는 시간에 %d번 남음" % session.rerolls_left
 
@@ -818,6 +825,10 @@ func _after_place(card: Dictionary = {}) -> void:
 	Ach.on_pick(_stat_key(session.picked if card.is_empty() else card))
 	session.progression_system._check_progress()
 	session.picks_left -= 1
+	var placed: Dictionary = session.picked if card.is_empty() else card
+	var qi := session.fork_queue.find(placed)
+	if qi >= 0:
+		session.fork_queue.remove_at(qi)  # 묶음: 놓은 카드는 빼고 남은 카드를 다음 선택지로
 	if not session.bank_picks.is_empty():
 		session.bank_picks.pop_front()  # 미룬 고르기부터 쓴다
 	if session.picks_left > 0:
@@ -1008,3 +1019,217 @@ func _start_btn_layout() -> void:
 		session.start_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		session.start_btn.position = Vector2(-110, -100)
 		session.start_btn.size = Vector2(220, 44)
+
+
+# ---------- 쉬는 시간 갈림길 (2026-12-04) ----------
+
+const FORK_NAMES := {"normal": "보통", "crown": "왕관 손질", "newland": "새 터", "blind": "깜깜이", "bundle": "묶음"}
+const FORK_W := {"normal": "fork_w_normal", "crown": "fork_w_crown", "newland": "fork_w_new", "blind": "fork_w_blind", "bundle": "fork_w_bundle"}
+
+
+## 이번 쉬는 시간 첫 고르기 전에 갈림길을 여나. 혼자 일반 판, 튜토리얼·연습 판 아님, fork_from웨이브 뒤, 특성 쉬는 시간·넘기기로 쌓인 고르기는 빼고.
+func fork_due() -> bool:
+	var session: BinduSession = self.session
+	return Rules.t("fork_on") > 0.0 and OS.get_environment("FORK") != "0" and session.mp_mode == "" and not session.tutor and not TutPlay.on \
+		and session.wave >= int(Rules.t("fork_from")) and session.wave % 5 != 0 and session.bank_picks.is_empty() and session.bank_perks == 0 \
+		and session.skip_left == 0 and session.picks_left > 0 and session.towers.get_child_count() > 0
+
+
+## 지난 웨이브 피해 1위 오브젝트 (왕관). 피해가 없으면 null.
+func crown_tower() -> Tower:
+	var session: BinduSession = self.session
+	var best: Tower = null
+	for t in session.multiplayer_system._my_towers():
+		if t.dealt > 0.0 and (best == null or t.dealt > best.dealt):
+			best = t
+	return best
+
+
+## 쉬는 시간 갈림길 후보 둘을 뽑아 특성 고르기 화면처럼 보여 준다.
+func start_fork() -> void:
+	var session: BinduSession = self.session
+	clear_edit_history()
+	var pool := {}
+	for k in FORK_W:
+		var w := Rules.t(FORK_W[k])
+		if w <= 0.0:
+			continue
+		if k == "crown" and _crown_cards(2).size() < 2:
+			continue  # 왕관 오브젝트가 없거나 더 넣을 카드가 거의 없으면 빼고
+		pool[k] = w
+	var opts: Array = []
+	while opts.size() < 2 and not pool.is_empty():
+		var tot := 0.0
+		for k in pool:
+			tot += pool[k]
+		var r := randf() * tot
+		var pick: String = pool.keys()[0]
+		for k in pool:
+			r -= pool[k]
+			if r <= 0.0:
+				pick = k
+				break
+		pool.erase(pick)
+		opts.append(fork_option(pick))
+	if opts.size() < 2:
+		session.fork_kind = "normal"
+		_make_choices()
+		_open_choose()
+		return
+	session.perk_offer = opts
+	session.fork_pick = true
+	session.perk_rerolls = 0
+	session.perks_system._show_perks()
+	session.persistence_system._save_run()
+
+
+## 갈림길 선택지 한 칸 (특성 칸 모양으로 그린다: id·name·desc). 묶음은 받을 두 장을 미리 정해 둔다.
+func fork_option(kind: String) -> Dictionary:
+	var session: BinduSession = self.session
+	var n := offer_n()
+	var more := n + int(Rules.t("fork_extra"))
+	var o := {"id": "fork:" + kind, "kind": kind, "name": FORK_NAMES[kind], "fork": true}
+	match kind:
+		"normal":
+			o["desc"] = "카드 %d장 중 1장을 골라요." % n
+		"crown":
+			var t := crown_tower()
+			o["desc"] = "왕관 오브젝트(지난 웨이브 피해 1위)에 넣을 수 있는 카드만 %d장 중 1장을 골라요.%s" % [more, "\n대상: " + t.title() if t != null else ""]
+		"newland":
+			o["desc"] = "속성 카드만 %d장 중 1장을 골라요. 빈 곳에 새로 놓으면 속성 Lv +%d." % [more, int(Rules.t("fork_new_lv"))]
+		"blind":
+			o["desc"] = "뒤집힌 카드 %d장 중 1장을 골라요. 속성 카드는 Lv2 이상이에요." % more
+		"bundle":
+			var cards: Array = []
+			var guard := 0
+			while cards.size() < 2 and guard < 40:
+				guard += 1
+				var c := _roll_card()
+				if c.is_empty():
+					break
+				if not _card_enabled(c) or _star_blocked(c) or cards.any(func(x): return _card_key(x) == _card_key(c)):
+					continue
+				if c["type"] in ["pat", "mod", "trig"] and not session.multiplayer_system._my_towers().any(func(t): return t.can_take(c)):
+					continue
+				cards.append(c)
+			o["cards"] = cards
+			o["desc"] = "두 장을 모두 받아요.\n" + " + ".join(cards.map(_card_short))
+	return o
+
+
+## 묶음 설명용 카드 이름: 얼음 Lv2, 물줄기, 다중 발사 …
+func _card_short(card: Dictionary) -> String:
+	match card["type"]:
+		"elem":
+			return Elem.NAMES[card["e"]] + (" Lv%d" % card["lv"] if card["lv"] > 1 else "")
+		"pat":
+			return Pat.pname(card["id"])
+		"mod":
+			return Pat.MODS[card["id"]]["name"]
+		"trig":
+			return Pat.TRIGS[card["id"]]["name"]
+		"link":
+			return Pat.LINKS[card["id"]]["name"]
+	return ""
+
+
+## 갈림길에서 하나를 골랐다: 그 방식으로 카드를 낸다.
+func on_fork(o: Dictionary) -> void:
+	var session: BinduSession = self.session
+	session.run_log.append({"w": session.wave, "k": "fork", "o": session.perk_offer.map(func(x): return str(x["id"])), "p": str(o.get("id", ""))})
+	session.fork_pick = false
+	session.perk_mode = false
+	session.perk_offer = []
+	session.fork_kind = o.get("kind", "normal")
+	if session.fork_kind == "bundle":
+		session.fork_queue = (o.get("cards", []) as Array).duplicate(true)
+		if session.fork_queue.size() >= 2:
+			session.picks_left += session.fork_queue.size() - 1
+	_make_choices()
+	_open_choose()
+	session.persistence_system._save_run()
+
+
+## 왕관 오브젝트에 넣을 수 있는 카드를 n장까지 (같은 카드 없이).
+func _crown_cards(n: int) -> Array:
+	var t := crown_tower()
+	if t == null:
+		return []
+	var out: Array = []
+	var guard := 0
+	while out.size() < n and guard < 120:
+		guard += 1
+		var c := _roll_card()
+		if c.is_empty():
+			break
+		if not _card_enabled(c) or not t.can_take(c) or out.any(func(x): return _card_key(x) == _card_key(c)):
+			continue
+		out.append(c)
+	return out
+
+
+## 갈림길 방식대로 선택지를 만든다. 보통이면 false (기존 방식대로).
+func _fork_offer() -> bool:
+	var session: BinduSession = self.session
+	var more := offer_n() + int(Rules.t("fork_extra"))
+	match session.fork_kind:
+		"bundle":
+			var left: Array = session.fork_queue.filter(func(c): return c["type"] in ["elem", "link"] or session.multiplayer_system._my_towers().any(func(t): return t.can_take(c)))
+			session.fork_queue = left
+			if left.is_empty():
+				return false
+			session.offer = left.duplicate()
+			return true
+		"crown":
+			session.offer = _crown_cards(more)
+			return not session.offer.is_empty()
+		"newland":
+			var pool: Array = Vary.open("elem", Elem.ALL).filter(func(e): return _card_enabled({"type": "elem", "e": e}) and not _star_blocked({"type": "elem", "e": e}))
+			pool.shuffle()
+			session.offer = []
+			for e in pool.slice(0, more):
+				session.offer.append({"type": "elem", "e": e, "lv": 2 if randf() < session.perks_system._lv2_chance() else 1, "new_lv": int(Rules.t("fork_new_lv"))})
+			return not session.offer.is_empty()
+		"blind":
+			session.offer = []
+			var guard := 0
+			while session.offer.size() < more and guard < 80:
+				guard += 1
+				var c := _roll_card()
+				if c.is_empty():
+					break
+				if not _card_enabled(c) or _star_blocked(c) or session.offer.any(func(x): return _card_key(x) == _card_key(c)):
+					continue
+				if c["type"] in ["pat", "mod", "trig"] and not session.multiplayer_system._my_towers().any(func(t): return t.can_take(c)):
+					continue
+				if c["type"] == "elem":
+					c["lv"] = maxi(2, c["lv"])
+				c["blind"] = true
+				session.offer.append(c)
+			return not session.offer.is_empty()
+	return false
+
+
+## 뒤집힌 카드 버튼 (깜깜이): 종류·이름을 숨기고 누르면 바로 든다.
+func _blind_button(card: Dictionary, idx: int) -> Button:
+	var session: BinduSession = self.session
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(230 if session.offer.size() <= 3 else 166, 170)
+	var sb := CardDock.surface()
+	sb.border_color = Color(0.75, 0.7, 1.0, 0.6)
+	sb.bg_color = Color(0.1, 0.09, 0.18, 0.97)
+	var sbh := sb.duplicate()
+	sbh.bg_color = Color(0.16, 0.14, 0.28, 0.98)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sbh)
+	b.add_theme_stylebox_override("pressed", sbh)
+	b.focus_mode = Control.FOCUS_NONE
+	b.accessibility_name = "카드 %d. 뒤집힌 카드" % idx
+	b.draw.connect(func():
+		var c := Color(0.85, 0.8, 1.0, 0.9)
+		b.draw_string(session.ui_font, Vector2(0, b.size.y * 0.5 + 14), "?", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, Meta.fs(44), c)
+		b.draw_string(session.ui_font, Vector2(0, b.size.y - 14), "뒤집힌 카드", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, Meta.fs(13), Color(c, 0.7))
+		if not session.touch_ui:
+			Glyph.keycap(b, session.ui_font, Vector2(b.size.x - 3.0, 3.0), str(idx), 9))
+	b.pressed.connect(func(): _on_pick(card))
+	return b

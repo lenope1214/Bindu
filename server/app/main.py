@@ -51,7 +51,7 @@ CARD_ENABLE_KEYS = {f"{kind}.{card}" for kind, cards in {
 
 
 # 자동 배포 확인용: 서버 코드를 고쳐 배포할 때 바꾸면 /health로 새 이미지가 떴는지 밖에서 볼 수 있다
-SERVER_REV = "2026-12-04.3"
+SERVER_REV = "2026-12-04.4"
 
 
 
@@ -134,7 +134,7 @@ class TowerIn(BaseModel):
 
 class LogIn(BaseModel):
     w: int = 0
-    k: str = "card"  # card | perk
+    k: str = "card"  # card | perk | fork(쉬는 시간 갈림길, 2026-12-04)
     o: list[str] = []  # 나온 선택지
     p: str = ""  # 고른 것 (빈 글자: 새로고침으로 넘김)
 
@@ -243,7 +243,7 @@ async def submit_run(request: Request, x_bindu_mac: str = Header(default=""), au
         for tbl in (Pick, Final, SrcShare, Leak):
             db.execute(delete(tbl).where(tbl.run_id == row.id))
     for e in run.log[:2000]:
-        kind = "perk" if e.k == "perk" else "card"
+        kind = e.k if e.k in ("perk", "fork") else "card"  # 갈림길은 카드 통계와 섞지 않게
         for key in dict.fromkeys(k for k in e.o[:6] if KEY_RE.match(k)):  # 같은 선택지가 두 번 들어 있어도 한 번
             db.add(Pick(run_id=row.id, kind=kind, key=key[:48], picked=key == e.p, wave=e.w))
     # 모드: 통계에서 모드별 평균 웨이브를 보려고 선택처럼 적는다 (모드 없는 판은 mode:none)

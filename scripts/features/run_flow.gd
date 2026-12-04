@@ -73,6 +73,7 @@ func _help_text() -> String:
 		"[규칙 · %s]" % Rules.NAMES[Rules.version],
 		"중앙 체력 10. 구체가 닿으면 줄어듭니다",
 		"쉬는 시간마다 3개 중 1개를 고릅니다 (%d웨이브 전까지는 %d번)" % [Rules.open_until, Rules.open_picks] if Rules.picks == 1 else "쉬는 시간마다 3개 중 1개씩 %d번 고릅니다" % Rules.picks,
+		"3웨이브부터 쉬는 시간마다 카드 받는 방식을 둘 중 하나 골라요(갈림길): 왕관 손질·새 터·깜깜이·묶음·보통. 특성 쉬는 시간은 빼요",
 		"5웨이브마다 보스. 처치하면 체력 +2, 새로고침 +1",
 		"콤보: 게임 시간 3초 안에 다음 구체를 잡으면 이어져요 (어느 오브젝트가 잡든, 배속과 상관없이). 쉬는 시간엔 멈춰서 다음 웨이브로 이어져요. 콤보마다 처치 점수 +10%, 콤보 20부터 x3. 오른쪽 위 상자에 배율과 남은 시간",
 		"보스 웨이브를 넘기면 특성(모든 오브젝트에 붙는 강화) 3개 중 1개 선택",
@@ -117,6 +118,9 @@ func _start_choose(new_round := true) -> void:
 		_new_rest()
 		_take_bank()
 	session.phase = BinduSession.Phase.CHOOSE  # 웨이브를 막 끝낸 때도 카드 안내가 쉬는 시간 안내로 뜨게 (_open_choose가 다시 정함)
+	if new_round and session.fork_kind == "" and session.cards_system.fork_due():
+		session.cards_system.start_fork()  # 쉬는 시간 갈림길: 고르는 방식부터
+		return
 	session.cards_system._make_choices()
 	session.cards_system._open_choose()
 	session.persistence_system._save_run()
@@ -144,6 +148,9 @@ func _new_rest() -> void:
 		session.wave_resist = session.multiplayer_system._wpick(Elem.ALL) if session.wave + 1 >= Rules.resist_from and session.multiplayer_system.wf() < 0.6 else -1
 		session.spawning_system._plan_boss()
 	session.multiplayer_system._mp_rest_begin()
+	session.fork_kind = ""
+	session.fork_queue = []
+	session.fork_pick = false
 	session.picks_left = maxi(Rules.open_picks, Rules.picks) if session.wave < Rules.open_until else Rules.picks  # 20웨이브 전 쉬는 시간은 2개씩, 그 뒤 1개 (모드 '두 장'이면 계속 2개)
 	if TutPlay.on and session.tplay != null and session.tplay.rest_picks(session.wave) >= 0:
 		session.picks_left = session.tplay.rest_picks(session.wave)  # 플레이 튜토리얼: 그 쉬는 시간의 카드 단계 수
@@ -172,7 +179,11 @@ func _on_skip() -> void:
 		session.hud_system._show_toast("웨이브 넘기기는 튜토리얼 마지막 장에서 해 봐요")
 		return
 	session.cards_system.clear_edit_history()
-	if session.perk_mode:
+	if session.fork_pick:
+		session.fork_pick = false  # 갈림길은 쌓지 않는다: 미룬 고르기는 보통으로 연다
+		session.perk_mode = false
+		session.perk_offer = []
+	elif session.perk_mode:
 		session.perk_mode = false
 		session.bank_perks += 1
 		if not session.rest_ready:
@@ -294,7 +305,7 @@ func _cycle_skip_n() -> void:
 
 func deferred_choices_text() -> String:
 	var cards := maxi(session.picks_left, session.bank_picks.size())
-	var perks := session.bank_perks + (1 if session.perk_mode else 0)
+	var perks := session.bank_perks + (1 if session.perk_mode and not session.fork_pick else 0)
 	return "특성 %d · 카드 %d · 새로고침 %d" % [perks, cards, session.rerolls_left + session.bank_rerolls]
 
 
@@ -311,7 +322,7 @@ func _update_skip_ui() -> void:
 	session.hint.visible = session.hint.text != "" and not (show_btn and session.hint.get_global_rect().intersects(session.skip_btn.get_global_rect()))
 	if show_btn:
 		var n := int(Meta.skip_n)
-		var deferred := "특성 선택 1회 보류" if session.perk_mode else "카드 선택 %d회 보류 · 새로고침 %d회 보류" % [session.picks_left, session.rerolls_left]
+		var deferred := "특성 선택 1회 보류" if session.perk_mode and not session.fork_pick else "카드 선택 %d회 보류 · 새로고침 %d회 보류" % [session.picks_left, session.rerolls_left]
 		session.skip_btn.tooltip_text = "%d웨이브 연속 진행 (S)\n전투는 그대로 진행해요. %s\n보류 내역: %s\n멈춘 뒤 특성부터, 그다음 카드를 하나씩 고릅니다. 전투 중 멈춤은 이번 웨이브가 끝난 뒤 적용돼요. 즉시 정지는 일시정지 버튼을 누르세요." % [n, deferred, deferred_choices_text()]
 		session.skip_btn.text = "연속 진행"
 		session.skip_n_btn.text = "%d웨이브 ▾" % n

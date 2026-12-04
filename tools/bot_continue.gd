@@ -101,7 +101,7 @@ func _process(_d):
 		_rearrange()
 		main.run_flow_system._start_wave()
 	if main.perk_mode:
-		main.perks_system._on_perk(main.perk_offer[randi() % 3])
+		main.perks_system._on_perk(main.perk_offer[randi() % main.perk_offer.size()])
 		return false
 	if OS.get_environment("PICKS") != "" and main.phase == 0 and main.wave != picks_w:
 		picks_w = main.wave

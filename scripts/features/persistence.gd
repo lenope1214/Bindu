@@ -45,7 +45,8 @@ func _capture_cfg() -> ConfigFile:
 		"rerolls_left": session.rerolls_left, "bonus_rerolls": session.bonus_rerolls, "picks_left": session.picks_left,
 		"vary": Vary.save(), "skip_left": session.skip_left, "skip_total": session.skip_total, "skip_stop": session.skip_stop, "bank_picks": session.bank_picks, "bank_rerolls": session.bank_rerolls, "bank_perks": session.bank_perks, "perk_rerolls": session.perk_rerolls, "coin_next": session.coin_next, "rest_ready": session.rest_ready,
 		"new_angles": session.waves_system.new_angles, "lanes": Array(session.lanes), "wave_resist": session.wave_resist, "boss": session.boss_plan, "achievements": session.new_achievements, "ach_run": Ach.run,
-		"state": "perk" if session.perk_mode else ("ready" if session.phase == BinduSession.Phase.READY else "choose"),
+		"fork_kind": session.fork_kind, "fork_queue": session.fork_queue, "fork_offer": session.perk_offer if session.fork_pick else [],
+		"state": ("fork" if session.fork_pick else "perk") if session.perk_mode else ("ready" if session.phase == BinduSession.Phase.READY else "choose"),
 		"offer": session.offer, "perk_offer": session.perk_offer.map(func(pk): return pk["id"]), "towers": list,
 		"log": session.run_log, "leaks": session.leak_log, "game_secs": session.run_game, "real_secs": session.run_real, "wave_time": session.wave_time, "run_id": session.run_id,
 		"tutor": session.tutor, "tutor_given": session.tutor_given.keys(), "grow": session.legacy_grow, "skill_set": session.skill_set, "skill_used": session.skill_used, "ley": session.ley.map(func(p): return [p.x, p.y]),
@@ -283,7 +284,20 @@ func _restore_info(info: Dictionary) -> void:
 	for t in session.towers.get_children():
 		t.eff = t.eff_now()
 	session.hud_system._refresh_build()
+	session.fork_kind = str(g.call("fork_kind", ""))
+	session.fork_queue = (g.call("fork_queue", []) as Array).filter(_valid_card)
+	session.fork_pick = false
 	match g.call("state", "choose"):
+		"fork":
+			var opts: Array = (g.call("fork_offer", []) as Array).filter(func(o): return o is Dictionary and session.cards_system.FORK_NAMES.has(o.get("kind", "")))
+			if opts.size() < 2:
+				session.fork_kind = "normal"
+				session.cards_system._make_choices()
+				session.cards_system._open_choose()
+			else:
+				session.perk_offer = opts
+				session.fork_pick = true
+				session.perks_system._show_perks()
 		"perk":
 			session.perk_offer = []
 			for id in g.call("perk_offer", []):

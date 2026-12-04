@@ -44,7 +44,8 @@
    "name": "카드",
    "cls": "선택지 (main.offer · _roll_card)",
    "groups": [
-    "카드 수"
+    "카드 수",
+    "쉬는 시간 갈림길"
    ],
    "sections": [
     "cards"

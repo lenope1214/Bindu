@@ -1246,7 +1246,7 @@ func _place_tower(p: Vector2, d: Vector2) -> void:
 	var session: BinduSession = self.session
 	if _gift_blocked(): return
 	var t := Tower.new()
-	t.add(session.picked["e"], session.picked["lv"])
+	t.add(session.picked["e"], session.picked["lv"] + int(session.picked.get("new_lv", 0)))  # 새 터: 빈 곳에 놓으면 레벨 +
 	t.dir = d
 	t.position = p
 	t.main = session

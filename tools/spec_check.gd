@@ -29,6 +29,7 @@ func _fresh(w := 5) -> void:
 	Meta.map_id = "plain"
 	main.run_flow_system._apply_rules()
 	Rules.tune["map_on"] = 0.0  # 맵 규칙은 _maps()에서만 켠다 (다른 검사의 피해·카드 수치가 평원 규칙에 흔들리지 않게)
+	Rules.tune["fork_on"] = 0.0  # 쉬는 시간 갈림길은 _fork()에서만 켠다 (다른 검사는 늘 카드 선택지로)
 	Tower.dmg_mul = 1.0
 	Tower.spd_mul = 1.0
 	Tower.reach_mul = 1.0
@@ -52,6 +53,9 @@ func _fresh(w := 5) -> void:
 	main.bank_picks = []
 	main.bank_perks = 0
 	main.skip_left = 0
+	main.fork_kind = ""
+	main.fork_queue = []
+	main.fork_pick = false
 	main.lanes.clear()
 	main.waves_system._roll_lanes()
 
@@ -102,6 +106,7 @@ func _initialize():
 	_perks()
 	_rules_modes()
 	_vary()
+	_fork()
 	_maps()
 	_save_load()
 	await _result_detail()
@@ -2000,6 +2005,110 @@ func _core_guard() -> void:
 		"넓은 시야: 카드 선택지 +1장씩 최대 5장, 5장이면 더 안 나옴 (%s %s)" % [wn, wpool])
 	main.perks = {}
 
+
+
+# ---------- 쉬는 시간 갈림길 (2026-12-04) ----------
+
+func _fork() -> void:
+	_fresh(7)
+	Rules.tune["fork_on"] = 1.0
+	var c: Vector2 = main.viewport_system.center()
+	var a := _tower(c + Vector2(-200, 0), Elem.FIRE, 2)
+	var b := _tower(c + Vector2(200, 0), Elem.ICE, 1)
+	a.dealt = 500.0
+	b.dealt = 100.0
+	main.phase = main.Phase.CHOOSE
+	main.picks_left = 1
+	var due := []
+	for w in [2, 3, 5, 7]:
+		main.wave = w
+		due.append(main.cards_system.fork_due())
+	main.wave = 7
+	main.bank_picks = [6]
+	var banked: bool = main.cards_system.fork_due()
+	main.bank_picks = []
+	main.tutor = true
+	var tut: bool = main.cards_system.fork_due()
+	main.tutor = false
+	Rules.tune["fork_on"] = 0.0
+	var off: bool = main.cards_system.fork_due()
+	Rules.tune["fork_on"] = 1.0
+	ok("FORK-01", due == [false, true, false, true] and not banked and not tut and not off,
+		"갈림길은 3웨이브 뒤부터, 특성(5의 배수) 쉬는 시간·넘기기로 쌓인 고르기·튜토리얼·fork_on 0이면 안 염 (%s)" % [due])
+
+	# 갈림길 화면: 서로 다른 방식 2개, 특성 화면을 빌림, 넘기기는 특성을 쌓지 않음
+	main.cards_system.start_fork()
+	var kinds: Array = main.perk_offer.map(func(o): return o.get("kind", ""))
+	var shown: bool = main.perk_mode and main.fork_pick and kinds.size() == 2 and kinds[0] != kinds[1] and main.choice_box.get_child_count() >= 2
+	main.run_flow_system._on_skip()
+	var skip_ok: bool = not main.perk_mode and not main.fork_pick and main.bank_perks == 0 and main.bank_picks.size() == 1
+	main.skip_left = 0
+	main.bank_picks = []
+	main.bank_rerolls = 0
+	main.countdown = -1.0
+	ok("FORK-02", shown and skip_ok, "갈림길: 서로 다른 방식 2개를 특성 화면처럼 보여 줌 %s, 넘기기는 고르기만 쌓고 특성은 안 쌓음 (%s)" % [kinds, skip_ok])
+
+	# 왕관 손질: 지난 웨이브 피해 1위에 넣을 수 있는 카드만 4장
+	main.phase = main.Phase.CHOOSE
+	main.picks_left = 1
+	main.cards_system.on_fork(main.cards_system.fork_option("crown"))
+	var crown_ok: bool = main.cards_system.crown_tower() == a and main.offer.size() == 4 and main.offer.all(func(cd): return a.can_take(cd))
+	# 새 터: 속성 카드만 4장, 빈 곳에 놓으면 Lv +1
+	main.cards_system.on_fork(main.cards_system.fork_option("newland"))
+	var new_ok: bool = main.offer.size() == 4 and main.offer.all(func(cd): return cd["type"] == "elem" and cd.get("new_lv", 0) == 1)
+	var nl: Dictionary = main.offer[0]
+	var nt := _tower_card(c + Vector2(0, 220), nl)
+	new_ok = new_ok and nt.lv(nl["e"]) == nl["lv"] + 1
+	nt.free()
+	# 깜깜이: 뒤집힌 카드 4장, 속성은 Lv2 이상, 버튼에 내용이 안 보임
+	main.cards_system.on_fork(main.cards_system.fork_option("blind"))
+	var blind_ok: bool = main.offer.size() == 4 and main.offer.all(func(cd): return cd.get("blind", false) and (cd["type"] != "elem" or cd["lv"] >= 2)) \
+		and main.choice_box.get_children().all(func(bt): return bt.is_queued_for_deletion() or not bt.has_meta("offer_card"))
+	ok("FORK-03", crown_ok and new_ok and blind_ok, "왕관 손질 4장 모두 1위 오브젝트에 들어감 %s · 새 터 속성 4장, 새로 놓으면 Lv+1 %s · 깜깜이 4장 뒤집힘·속성 Lv2 이상 %s" % [crown_ok, new_ok, blind_ok])
+
+	# 묶음: 보인 두 장을 모두 받음 (고르기 +1, 새로고침 막힘)
+	main.phase = main.Phase.CHOOSE
+	main.picks_left = 1
+	main.rerolls_left = 1
+	var bo: Dictionary = main.cards_system.fork_option("bundle")
+	main.cards_system.on_fork(bo)
+	var two: bool = main.picks_left == 2 and main.offer.size() == 2 and main.offer == bo["cards"]
+	main.cards_system._on_reroll()
+	var no_rr: bool = main.rerolls_left == 1
+	var first: Dictionary = main.offer[0]
+	main.picked = first
+	main.cards_system._after_place(first)
+	var rest_ok: bool = main.picks_left == 1 and main.offer.size() == 1 and main.offer[0] == bo["cards"][1]
+	ok("FORK-04", two and no_rr and rest_ok, "묶음: 두 장 모두 받음(고르기 %d), 새로고침 안 됨 %s, 하나 놓으면 남은 한 장 %s" % [main.picks_left, no_rr, rest_ok])
+
+	# 이어하기: 갈림길 화면에서 껐다 켜면 같은 두 방식
+	main.fork_kind = ""
+	main.fork_queue = []
+	main.phase = main.Phase.CHOOSE
+	main.picks_left = 1
+	main.cards_system.start_fork()
+	var before: Array = main.perk_offer.map(func(o): return o["id"])
+	main.persistence_system._save_run()
+	main.perk_mode = false
+	main.fork_pick = false
+	main.perk_offer = []
+	main.persistence_system._continue_run()
+	var after: Array = main.perk_offer.map(func(o): return o["id"])
+	ok("FORK-05", main.fork_pick and main.perk_mode and after == before, "갈림길 화면에서 저장·이어하기 → 같은 두 방식 %s" % [after])
+	main.perk_mode = false
+	main.fork_pick = false
+	main.fork_kind = ""
+	main.fork_queue = []
+	main.perk_offer = []
+	Rules.tune["fork_on"] = 0.0
+
+
+func _tower_card(p: Vector2, card: Dictionary) -> Tower:
+	main.picked = card
+	main.interaction_system._place_tower(p, Vector2.RIGHT)
+	var t: Tower = main.towers.get_child(main.towers.get_child_count() - 1)
+	t.eff = t.eff_now()
+	return t
 
 # ---------- 규칙·모드 ----------
 
