@@ -2,6 +2,7 @@ class_name BinduMenu
 extends BinduFeature
 ## 시작·준비·설정·모드 UI. 예약 콜백은 main의 순서를 따른다.
 
+var normal_tile: Button  # 시작 화면 [일반 판] 타일
 var volume_sliders := {}  # 설정 창 음량 슬라이더: "전체 음량"·"배경음"·"효과음" -> HSlider
 var volume_rows: Array = []  # 음량 줄 전부 [이름, 슬라이더, 글, getter] (설정 창 + 소리 버튼 작은 창, 서로 맞춤)
 var sound_pop: Control  # 오른쪽 아래 소리 버튼을 누르면 뜨는 작은 창 (바깥 막 + 창)
@@ -159,7 +160,7 @@ func _build_menu(root: Control) -> void:
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	tiles.add_theme_constant_override("separation", 16)
 	home_box.add_child(tiles)
-	var normal_tile := Button.new()
+	normal_tile = Button.new()
 	normal_tile.pressed.connect(func(): _set_prep(true))
 	normal_info = _tile(normal_tile, "일반 판", Color(0.55, 0.78, 1.0), func(): return "" if session.continue_btn.visible else "Enter")
 	tiles.add_child(normal_tile)
@@ -226,6 +227,7 @@ func _build_menu(root: Control) -> void:
 	# Windows는 exe 안 dll을 풀어 읽어서 실패할 수 있다: 버튼은 두고 방을 만들 때 까닭을 보여 준다
 	session.mp_btn.visible = session.lobby_system._mp_btn_shown()
 	tiles.add_child(session.mp_btn)
+	fit_tiles()
 	session.lobby_system._build_mp_lobby(root)
 	# 온라인: 새 버전 알림, 패치 공지 (서버에서 받았을 때만 보임)
 	session.update_btn = Button.new()
@@ -584,6 +586,13 @@ func _tile(b: Button, title: String, col: Color, key: Variant) -> Label:
 	v.add_child(info)
 	session.cards_system._keycap(b, key)
 	return info
+
+
+## 멀티플레이 타일이 없으면(기본, MP-21) PC는 일반 판 타일을 타일 두 칸 폭으로 (이어하기 카드도 같은 폭, persistence)
+func fit_tiles() -> void:
+	var session: BinduSession = self.session
+	var wide: bool = not session.mp_btn.visible and not session.viewport_system._phone()
+	normal_tile.custom_minimum_size.x = 2 * _tile_w() + 16 if wide else _tile_w()
 
 
 func _tile_w() -> float:

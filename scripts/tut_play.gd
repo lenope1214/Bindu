@@ -306,6 +306,8 @@ func _build_end() -> void:
 	end_list.add_theme_constant_override("separation", 6)
 	v.add_child(end_list)
 	for it in END_ITEMS:
+		if it[0] == "멀티플레이" and not BinduLobby.mp_enabled():
+			continue
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
 		var a := Label.new()

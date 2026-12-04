@@ -116,7 +116,7 @@ func _refresh_continue() -> void:
 	if session.continue_btn.visible:
 		session.onboarding_system._tut_event("continue")
 		session.continue_info.text = "웨이브 %d부터 · %s · %s" % [info["wave"] + 1, Meta.MAPS[info["map"]]["name"], Rules.NAMES[info["rules"]]]
-		var n := 2 if session.mp_btn.visible else 1  # 이어하기 폭 = 타일 줄 폭 (일반 판·멀티)
+		var n := 2  # 이어하기 폭 = 타일 줄 폭 (일반 판·멀티, 멀티가 없으면 일반 판이 두 칸 폭: menu.fit_tiles)
 		if session.viewport_system._phone():
 			n = 1  # 폰: 이어하기는 타일 줄 안 한 칸 (menu._build)
 		session.continue_btn.custom_minimum_size.x = n * session.menu_system._tile_w() + 16 * (n - 1)

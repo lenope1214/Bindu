@@ -11,6 +11,11 @@ const ON_EVENT := {
 	"stack": "stack", "react": "stack", "pat": "pat", "mod": "mod", "trig": "trig", "link": "link",
 	"boss": "boss", "resist": "orbs", "sturdy": "orbs", "jam": "orbs", "skill": "skill", "ley": "skill", "over": "score", "ach": "codex", "continue": "save", "mp": "mp",
 }
+## 목록에 보이는 항목 (멀티플레이를 끈 동안은 멀티플레이 항목을 뺀다)
+static func list_topics() -> Array:
+	return TOPICS.filter(func(tp): return tp["id"] != "mp" or BinduLobby.mp_enabled())
+
+
 ## 항목: id, name, pages [{pic, pc, touch(없으면 pc)}]. 글은 PC·터치를 따로 (터치엔 키·클릭 말이 없게, spec TUT-02)
 const TOPICS := [
 	{"id": "goal", "name": "목표와 화면", "pages": [
@@ -259,11 +264,12 @@ func open_list() -> void:
 		c.free()  # 바로 지운다 (목록 버튼이 아닌 곳에서만 불림)
 	grid.columns = 3 if size.x >= 760.0 else 2
 	_fill_play_row()
-	for i in TOPICS.size():
-		var tp: Dictionary = TOPICS[i]
+	var n := 0
+	for tp in list_topics():
 		var id: String = tp["id"]
+		n += 1
 		var b := Button.new()
-		b.text = "%d. %s%s" % [i + 1, tp["name"], "  ✓" if seen.has(id) else ""]
+		b.text = "%d. %s%s" % [n, tp["name"], "  ✓" if seen.has(id) else ""]
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true

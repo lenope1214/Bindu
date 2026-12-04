@@ -38,7 +38,8 @@ func _initialize():
 			main.menu_system._refresh_menu()
 			main.continue_info.text = "웨이브 29부터 · 소용돌이 · 랭크"
 			if not Meta.sim_phone:
-				main.continue_btn.custom_minimum_size.x = 3 * main.menu_system._tile_w() + 32
+				var n := 2  # 이어하기 폭 = 타일 줄 폭 (persistence._refresh_continue)
+				main.continue_btn.custom_minimum_size.x = n * main.menu_system._tile_w() + 16 * (n - 1)
 			main.continue_btn.visible = true
 			main.get_tree().call_group("keycap", "queue_redraw")
 			main.update_btn.text = "새 버전 0.9.9 받기"

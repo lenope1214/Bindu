@@ -3656,6 +3656,14 @@ func _meta_misc() -> void:
 # ---------- 멀티플레이 (연결 없이 확인할 수 있는 것) ----------
 
 func _multiplayer() -> void:
+	# 멀티플레이 기본 끔: 시작 화면 타일·튜토리얼 항목이 안 보이고, 온라인 패치 mp_on = 1이면 튜토리얼 항목이 돌아옴
+	var off_tile: bool = Rules.t("mp_on") == 0.0 and not BinduLobby.mp_enabled() and not main.lobby_system._mp_btn_shown() and not main.mp_btn.visible \
+		and (main.viewport_system._phone() or is_equal_approx(main.menu_system.normal_tile.custom_minimum_size.x, 2 * main.menu_system._tile_w() + 16))
+	var off_tut: bool = not Tutorial.list_topics().any(func(tp): return tp["id"] == "mp") and Tutorial.list_topics().size() == Tutorial.TOPICS.size() - 1
+	Rules.tune["mp_on"] = 1.0
+	var on_tut: bool = BinduLobby.mp_enabled() and Tutorial.list_topics().size() == Tutorial.TOPICS.size()
+	Rules.tune["mp_on"] = 0.0
+	ok("MP-21", off_tile and off_tut and on_tut, "기본 끔: 타일 숨김 %s·튜토리얼 항목 뺌 %s, mp_on=1이면 돌아옴 %s" % [off_tile, off_tut, on_tut])
 	# 대결: 같은 씨앗이면 같은 웨이브. 씨앗 0이면 전역 난수 (혼자 하는 판 순서 그대로)
 	var rolls := []
 	for k in 2:
@@ -4068,13 +4076,14 @@ func _tutorial() -> void:
 	Tutorial.seen = {"goal": true}
 	main.onboarding_system._open_tut_list()
 	var g: GridContainer = main.tut.grid
-	var listed: bool = main.tut.mode == "list" and g.get_child_count() == 16 and (g.get_child(0) as Button).text.ends_with("✓") and not (g.get_child(1) as Button).text.ends_with("✓")
+	var nt: int = Tutorial.list_topics().size()
+	var listed: bool = main.tut.mode == "list" and g.get_child_count() == nt + 1 and (g.get_child(0) as Button).text.ends_with("✓") and not (g.get_child(1) as Button).text.ends_with("✓")
 	(g.get_child(4) as Button).pressed.emit()
 	var opened: bool = main.tut.mode == "pages" and main.tut.cur_topic()["id"] == Tutorial.TOPICS[4]["id"]
 	for i in 5:
 		main.tut._next()
 	var back: bool = main.tut.visible and main.tut.mode == "list"
-	(main.tut.grid.get_child(15) as Button).pressed.emit()
+	(main.tut.grid.get_child(nt) as Button).pressed.emit()
 	var helped: bool = not main.tut.visible and main.help_label.visible
 	main.help_label.visible = false
 	ok("TUT-04", title_btn and pause_btn and listed and opened and back and helped, "시작 화면 %s, 일시정지 %s, 목록 %s, 항목 열기 %s, 목록으로 %s, 전체 보기 %s" % [title_btn, pause_btn, listed, opened, back, helped])

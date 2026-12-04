@@ -530,8 +530,13 @@ func _toggle_mp_lobby() -> void:
 	_mp_refresh_lobby()
 
 
+## 멀티플레이는 기본으로 꺼 둠(온라인 패치 mp_on = 1이면 다시 보임). 시험 도구는 BINDU_MP_URL을 주면 켜짐.
+static func mp_enabled() -> bool:
+	return Rules.t("mp_on") > 0.0 or OS.get_environment("BINDU_MP_URL") != ""
+
+
 func _mp_btn_shown() -> bool:
-	if Mp.sw_hide:
+	if Mp.sw_hide or not mp_enabled():
 		return false
 	return Mp.available() or (Mp.url() != "" and OS.has_feature("windows"))
 
@@ -541,6 +546,7 @@ func _mp_apply_switch() -> void:
 	var session: BinduSession = self.session
 	if session.mp_btn:
 		session.mp_btn.visible = _mp_btn_shown()
+		session.menu_system.fit_tiles()
 	if session.mp_panel and session.mp_panel.visible and not Mp.sw_on and session.mp_mode == "":
 		if not session.mp.active():
 			if Mp.sw_hide:
