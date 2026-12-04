@@ -296,6 +296,8 @@ func step(delta: float) -> void:
 		position = position.move_toward(target, speed * mult * delta)
 	if species == "zigzag":
 		_zig_step(delta, mult)
+	if Meta.map_id == "line" and jam == "" and main != null:
+		_line_wall()
 	if delta > 0.0:
 		walk_vel = (position - walk_from) / delta
 	_blood_step(delta)
@@ -542,6 +544,13 @@ func _body_step(delta: float, mult: float) -> float:
 						charge_st = 0
 						charge_left = Rules.t("charge_iv")
 	return mult
+
+
+## 회랑 맵: 구체는 길 벽(위·아래) 밖으로 나가지 않는다. 옆으로 밀리기·갈지자·무리 대열·새끼·조각이 벽 밖에서 들어오던 것 (MAP-03).
+func _line_wall() -> void:
+	var cy: float = main.viewport_system.center().y
+	var lim := maxf(BinduSession.LINE_HALF - radius(), 0.0)
+	position.y = clampf(position.y, cy - lim, cy + lim)
 
 
 ## 갈지자: 앞으로 걷는 길에서 옆으로 흔든다 (중앙 가까이 오면 줄어듦). 멈춘 동안은 흔들지 않는다.

@@ -2401,6 +2401,27 @@ func _maps() -> void:
 	var slow_ok := is_equal_approx(so.slow_factor, 1.0 - 0.2 * (1.0 + Rules.t("map_line_cc")))
 	ok("MAPX-06", life_ok and slow_ok, "회랑: 지나간 자리 장판 x%s, 감속 +30%%" % Rules.t("map_line_trail"))
 
+	# 회랑 벽: 벽 밖으로 밀린 구체·벽 가까이 흔드는 갈지자도 길 안에 머문다
+	var wy: float = main.viewport_system.center().y
+	var wo := _orb(Vector2(800, wy + BinduSession.LINE_HALF + 60.0), 50.0)
+	wo.target = Vector2(90, wy + 150.0)
+	wo.step(0.016)
+	var w_edge := absf(wo.position.y - wy) + wo.radius()
+	var wall_ok := w_edge <= BinduSession.LINE_HALF + 0.01
+	var zo := _orb(Vector2(900, wy - BinduSession.LINE_HALF + 12.0), 50.0, Orb.Kind.NORMAL, 60.0)
+	zo.target = Vector2(90, wy - BinduSession.LINE_HALF + 12.0)
+	zo.bodied = true
+	zo.species = "zigzag"
+	var zig_max := 0.0
+	for i in 120:
+		zo.step(1.0 / 60.0)
+		zig_max = maxf(zig_max, absf(zo.position.y - wy) + zo.radius())
+	_map_on("plain")
+	var po := _orb(Vector2(800, wy + BinduSession.LINE_HALF + 60.0), 50.0)
+	po.step(0.016)
+	var plain_free := po.position.y > wy + BinduSession.LINE_HALF + 50.0
+	ok("MAP-03", wall_ok and zig_max <= BinduSession.LINE_HALF + 0.01 and plain_free, "회랑: 벽 밖 구체 → 가장자리 %.0f (반폭 %.0f), 갈지자 최대 %.0f, 평원은 그대로" % [w_edge, BinduSession.LINE_HALF, zig_max])
+
 	# 끄기: 패치 map_on 0
 	Rules.tune["map_on"] = 0.0
 	ok("MAPX-08", not MapRule.on() and MapRule.crowd_k() == 1.0 and MapRule.tower_mul({Elem.ICE: 1}, "lob") == 1.0, "패치 map_on 0이면 맵 규칙·친화 끔")
