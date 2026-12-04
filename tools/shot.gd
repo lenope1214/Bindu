@@ -221,6 +221,7 @@ func _initialize():
 		func():
 			_snap("speed_max")
 			main.mp_mode = ""
+			main.mp_bar.hide()  # 위에서 잠깐 켠 대결 표시 줄이 동전 장면에 남지 않게
 			main.bar_open = main.get_meta("shot_bar")
 			main.fast_speed = 2.0
 			main.game_speed = 1.0

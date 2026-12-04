@@ -255,6 +255,7 @@ func _init(main) -> void:
 	save_btn = _action_button("저장 상태", game.ui_root, func():
 		game.hud_system._show_toast(game.persistence_system.save_status_text() + " · " + ("멀티 판은 이어하기가 없어요" if game.mp_mode != "" else "전투 중 나가면 앞 쉬는 시간부터 이어집니다")))
 	save_btn.z_index = 10
+	save_btn.visible = false  # 웨이브 중에만 (판 밖 화면에서 [◀ 뒤로]를 덮지 않게)
 
 func _action_button(label: String, parent: Node, action: Callable) -> Button:
 	var b := Button.new()
@@ -583,6 +584,7 @@ func tick() -> void:
 		side.hide()
 		focus_btn.hide()
 		edit_tools.hide()
+		save_btn.hide()
 		game.ver_label.show()
 		return
 	camera_fit()
