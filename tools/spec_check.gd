@@ -96,6 +96,7 @@ func _initialize():
 	await _mods_area()
 	_waves()
 	_wave_start_guard()
+	_turbo()
 	_orbs_cc()
 	_score_core()
 	_perks()
@@ -1601,6 +1602,68 @@ func _wave_start_guard() -> void:
 	main.wave_active = false
 	main.phase = main.Phase.CHOOSE
 	ok("WAVE-14", warns and marked and goes and coop_go, "범위 밖 경고·새 방향 표시, 단일 오브젝트와 협동 모두 시작 허용")
+
+
+## 배속 '최대': 평소 x8, 압도가 2초 이어질 때마다 x12→x16→x24→x32, 깨지면 바로 x8, 멀티·연습 판은 x8, 웨이브 끝나면 x8
+func _turbo() -> void:
+	_fresh(6)
+	main.mp_mode = ""
+	var fs0: float = main.fast_speed
+	main.phase = main.Phase.WAVE
+	main.wave_active = true
+	main.wave_leaks.clear()
+	main.fast_speed = main.SPEED_MAX
+	main.game_speed = 1.0
+	main.run_flow_system._toggle_speed()
+	var starts8: bool = main.game_speed == 8.0
+	var c: Vector2 = main.viewport_system.center()
+	var far := _orb(c + Vector2(600, 0), 50.0)
+	far.step(0.0)  # 처음 움직일 때 거리를 잰다
+	var ups: Array = []
+	for i in 5:
+		main.run_flow_system.turbo_tick(0.3)
+		main.run_flow_system.turbo_tick(0.3)
+		ups.append(main.game_speed)
+	var climbs: bool = ups == [12.0, 16.0, 24.0, 32.0, 32.0]
+	far.position = c + Vector2(250, 0)  # 길 절반을 넘음
+	main.run_flow_system.turbo_tick(0.016)
+	var half_drop: bool = main.game_speed == 8.0
+	far.position = c + Vector2(500, 0)
+	main.run_flow_system.turbo_tick(0.55)
+	var back_up: bool = main.game_speed == 12.0
+	main.wave_leaks.append([0, 0, 1, 1, []])
+	main.run_flow_system.turbo_tick(0.016)
+	var leak_drop: bool = main.game_speed == 8.0
+	main.wave_leaks.clear()
+	var boss := _orb(c + Vector2(-600, 0), 50.0, Orb.Kind.BOSS)
+	boss.step(0.0)
+	for i in 3:
+		main.run_flow_system.turbo_tick(0.55)
+	var boss_hold: bool = main.game_speed == 8.0
+	boss.free()
+	for i in 3:
+		main.run_flow_system.turbo_tick(0.55)
+	main.run_flow_system._new_rest()
+	var rest_back: bool = main.game_speed == 8.0 and main.turbo_lv == 0
+	main.mp_mode = "vs"
+	for i in 5:
+		main.run_flow_system.turbo_tick(0.55)
+	var mp_cap: bool = main.game_speed == 8.0
+	main.mp_mode = ""
+	TutPlay.on = true
+	for i in 5:
+		main.run_flow_system.turbo_tick(0.55)
+	var tut_cap: bool = main.game_speed == 8.0
+	TutPlay.on = false
+	var item: String = main.speed_pick.get_item_text(main.SPEEDS.size() - 1)
+	main.fast_speed = fs0
+	main.game_speed = 1.0
+	main.run_flow_system._update_speed_btn()
+	main.wave_active = false
+	main.phase = main.Phase.CHOOSE
+	_clear()
+	ok("UI-55", starts8 and climbs and half_drop and back_up and leak_drop and boss_hold and rest_back and mp_cap and tut_cap and item == "최대",
+		"최대: x8 시작 %s, 단계 %s, 절반 넘으면 x8 %s, 다시 오름 %s, 중앙 닿으면 x8 %s, 보스 있으면 그대로 %s, 웨이브 끝 x8 %s, 멀티 %s·연습 %s x8, 목록 '%s'" % [starts8, ups, half_drop, back_up, leak_drop, boss_hold, rest_back, mp_cap, tut_cap, item])
 
 
 # ---------- 구체·군중 제어 ----------

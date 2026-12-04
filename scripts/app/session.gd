@@ -193,7 +193,14 @@ var pause_btn: Button
 var speed_btn: Button
 var speed_group: HBoxContainer
 var speed_pick: OptionButton
-const SPEEDS := [2.0, 3.0, 4.0, 6.0, 8.0]
+const SPEEDS := [2.0, 3.0, 4.0, 6.0, 8.0, 32.0]  # 마지막 32는 '최대': 평소 x8, 압도하면 TURBO 단계로 올라간다
+const SPEED_MAX := 32.0
+const TURBO := [8.0, 12.0, 16.0, 24.0, 32.0]  # '최대'의 단계 (압도가 TURBO_HOLD초 이어질 때마다 한 단계)
+const TURBO_HOLD := 0.5  # 실제 시간. x8 웨이브는 실제로 1~3초라 2초씩이면 거의 못 올라감 (봇 측정 2026-12-04)
+const SIM_BUDGET_US := 12000  # x8을 넘는 조각은 한 프레임 계산이 이만큼을 넘으면 다음 프레임으로 미룬다(실제 배속이 내려감)
+var turbo_lv := 0  # '최대'에서 지금 단계 (TURBO 번호)
+var turbo_t := 0.0  # 압도가 이어진 실제 시간
+var speed_real := 1.0  # 지난 프레임에 실제로 돈 배속 (프레임 한도로 낮아질 수 있음)
 var game_speed := 1.0  # 지금 배속
 var fast_speed := 2.0  # Space로 켜는 배속
 var paused_label: Label

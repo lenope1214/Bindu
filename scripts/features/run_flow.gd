@@ -127,6 +127,7 @@ func _start_choose(new_round := true) -> void:
 ## 새 쉬는 시간: 다음 웨이브(방향·저항·보스)를 뽑고 고르기·새로고침 수를 정한다.
 func _new_rest() -> void:
 	var session: BinduSession = self.session
+	turbo_reset()
 	session.hud_system._refresh_build()
 	if session.mp_seed != 0:
 		session.wrng.seed = hash([session.mp_seed, session.wave])  # 대결: 모두 같은 웨이브 (방향·저항·보스·구체)
@@ -808,16 +809,76 @@ func speed_shortcut_ready() -> bool:
 	return Time.get_ticks_msec() - wave_started_ms >= 450
 
 
-## 빠르게 켤 때 배속
+## 빠르게 켤 때 배속 ('최대'는 x8에서 시작해 압도하면 더 올라간다)
 func _fast_now() -> float:
 	var session: BinduSession = self.session
-	return session.fast_speed
+	session.turbo_lv = 0
+	session.turbo_t = 0.0
+	return BinduSession.TURBO[0] if session.fast_speed == BinduSession.SPEED_MAX else session.fast_speed
+
+
+## '최대'를 쓸 수 있는 판인가 (멀티·연습 판은 x8까지)
+func turbo_allowed() -> bool:
+	var session: BinduSession = self.session
+	return session.fast_speed == BinduSession.SPEED_MAX and session.mp_mode == "" and not TutPlay.on
+
+
+## 압도: 이번 웨이브에 중앙에 닿은 구체가 없고, 살아 있는 구체가 모두 길 절반 전이며, 살아 있는 보스가 없다
+func overwhelming() -> bool:
+	var session: BinduSession = self.session
+	if not session.wave_leaks.is_empty():
+		return false
+	for o in session.orbs.get_children():
+		if o.is_queued_for_deletion() or o.hp <= 0.0:
+			continue
+		if o.kind == Orb.Kind.BOSS:
+			return false
+		if o.start_d > 0.0 and o.position.distance_to(o.target) < o.start_d * 0.5:
+			return false
+	return true
+
+
+## 웨이브 중 매 프레임: '최대'면 압도가 이어지는 동안 단계를 올리고, 깨지면 바로 x8로
+func turbo_tick(delta: float) -> void:
+	var session: BinduSession = self.session
+	if session.game_speed <= 1.0 or not turbo_allowed():
+		return
+	var lv := session.turbo_lv
+	if overwhelming():
+		session.turbo_t += delta
+		if session.turbo_t >= BinduSession.TURBO_HOLD and lv < BinduSession.TURBO.size() - 1:
+			session.turbo_t = 0.0
+			lv += 1
+	else:
+		session.turbo_t = 0.0
+		lv = 0
+	if lv != session.turbo_lv or session.game_speed != BinduSession.TURBO[lv]:
+		session.turbo_lv = lv
+		session.game_speed = BinduSession.TURBO[lv]
+		_update_speed_btn()
+	elif lv > 0 and roundi(session.speed_real) != session.speed_btn.get_meta("real", 0):
+		_update_speed_btn()
+
+
+## 웨이브가 끝나면 '최대' 단계를 처음부터 (다음 웨이브는 x8에서 다시 판정)
+func turbo_reset() -> void:
+	var session: BinduSession = self.session
+	session.turbo_lv = 0
+	session.turbo_t = 0.0
+	if session.game_speed > BinduSession.TURBO[0]:
+		session.game_speed = BinduSession.TURBO[0]
+		_update_speed_btn()
 
 
 func _update_speed_btn() -> void:
 	var session: BinduSession = self.session
-	session.speed_btn.text = "x%d" % roundi(session.game_speed)
-	session.speed_btn.tooltip_text = "배속 x%d (Space)" % roundi(session.game_speed)
+	var shown := roundi(session.game_speed)
+	if session.turbo_lv > 0 and session.speed_real > 1.0:
+		shown = mini(shown, roundi(session.speed_real))  # 기기가 못 버텨 실제로 덜 돌면 실제 배속
+	session.speed_btn.set_meta("real", roundi(session.speed_real))
+	session.speed_btn.text = "x%d" % shown
+	var maxed := session.fast_speed == BinduSession.SPEED_MAX
+	session.speed_btn.tooltip_text = "배속 x%d (Space)%s" % [shown, "\n최대: 압도하면 x32까지 올라가요" if maxed else ""]
 	session.speed_btn.queue_redraw()
 	for i in BinduSession.SPEEDS.size():
 		if BinduSession.SPEEDS[i] == session.fast_speed:

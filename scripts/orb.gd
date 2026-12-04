@@ -47,6 +47,7 @@ var digest_t := 0.0  # 포식: 소화하느라 멈춘 시간
 var prey: Object = null  # 포식: 쫓는 앞 구체
 var minion := false  # 보스가 부른 부하 (모드 '성난 보스'의 처치 점수 계산)
 var hp := 1.0
+var start_d := -1.0  # 처음 움직일 때 가야 할 곳까지 거리 (배속 '최대'의 압도 판정: 절반을 넘었나)
 var last_by: Object = null  # 마지막으로 피해를 준 오브젝트 (처치를 그 오브젝트 몫으로, 결과 상세)
 var last_rx := false  # 마지막으로 맞은 피해가 특징이 실어 나른 몫인가 (업적 "특징으로 마무리"). hurt()가 끄고 그 피해를 준 쪽이 켠다
 var born := 0.0  # 나온 때 (main.run_game, 업적 보스 순살)
@@ -176,6 +177,8 @@ func setup(k: int, base_hp: float, base_speed: float) -> void:
 ## main이 웨이브 중 호출한다(배속이면 한 프레임에 여러 번).
 func step(delta: float) -> void:
 	age += delta
+	if start_d < 0.0:
+		start_d = position.distance_to(target)
 	if ghost:
 		position = position.lerp(net_pos, minf(1.0, delta * 15.0)) if position.distance_to(net_pos) < 120.0 else net_pos
 		if flash > 0.0: flash = maxf(flash - delta, 0.0)

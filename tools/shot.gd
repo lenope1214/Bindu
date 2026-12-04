@@ -207,7 +207,26 @@ func _initialize():
 			main.abilities_system._arm_skill(1)
 			VirtualInput.move(main.get_global_transform_with_canvas() * (main.viewport_system.core() + Vector2(200, 60))),
 		func(): _snap("wave_dps"); main.skill_arm = ""; main.dps_hidden = Meta.dps_fold; _orb_tip(),
-		func(): _snap("orb_tip"); main.touch_ui = touch; main.skip_left = 0; VirtualInput.move(Vector2(5, 360)); main.perks_system._start_perk(),
+		func():
+			_snap("orb_tip"); main.touch_ui = touch; main.skip_left = 0; VirtualInput.move(Vector2(5, 360))
+			# 배속 '최대'가 x24까지 올라간 때: 펼친 설정 줄의 배속 버튼·목록
+			main.set_meta("shot_bar", main.bar_open)
+			main.mp_mode = "vs"  # 웨이브 중 압도 판정이 x8로 되돌리지 않게 (표시만 본다)
+			main.bar_open = true
+			main.fast_speed = main.SPEED_MAX
+			main.game_speed = 24.0
+			main.turbo_lv = 3
+			main.speed_real = 24.0
+			main.run_flow_system._update_speed_btn(),
+		func():
+			_snap("speed_max")
+			main.mp_mode = ""
+			main.bar_open = main.get_meta("shot_bar")
+			main.fast_speed = 2.0
+			main.game_speed = 1.0
+			main.turbo_lv = 0
+			main.run_flow_system._update_speed_btn()
+			main.perks_system._start_perk(),
 		func():
 			_snap("perks")
 			# 운명의 동전 연출: 장면마다 멈춰 두고 찍는다 (공중 → 떨어지는 중 → 모서리 → 결과 → 새 특성)

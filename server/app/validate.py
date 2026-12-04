@@ -37,7 +37,7 @@ MODES = {
 }
 MODE_SWARM = 1.25  # 물량: 웨이브 구체 수 (Modes.SWARM)
 MODE_MUL_MIN, MODE_MUL_MAX = 0.2, 2.5
-MAX_SPEED = 8.0  # 게임 최고 배속
+MAX_SPEED = 32.0  # 게임 최고 배속 (배속 "최대"는 압도하면 x32까지, 2026-12-04)
 TIME_CHECK_WAVE = 20  # 기록 등록 시간 기준: 이 웨이브까지의 최소 시간 (2026-10-31 사용자 결정, 예전엔 도달 웨이브 전체)
 SLACK = 2.0  # 분열 조각·보스 부하·운까지 덮는 여유
 

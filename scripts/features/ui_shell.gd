@@ -311,10 +311,10 @@ func _build_ui() -> void:
 	session.speed_pick = OptionButton.new()
 	session.speed_pick.accessibility_name = "빠른 배속 선택"
 	for sp in BinduSession.SPEEDS:
-		session.speed_pick.add_item("x%d" % roundi(sp))
+		session.speed_pick.add_item("최대" if sp == BinduSession.SPEED_MAX else "x%d" % roundi(sp))
 	session.speed_pick.custom_minimum_size = Vector2(64, 36)
 	session.speed_pick.focus_mode = Control.FOCUS_NONE
-	session.speed_pick.tooltip_text = "빠르게 할 때 배속 (Space로 1배속과 오감)"
+	session.speed_pick.tooltip_text = "빠르게 할 때 배속 (Space로 1배속과 오감)\n최대: 평소 x8, 압도하면 x32까지"
 	session.speed_pick.item_selected.connect(session.run_flow_system._on_speed_pick)
 	session.speed_group.add_child(session.speed_pick)
 	# 맨 오른쪽: 접으면 이것만 남고, 펼치면 왼쪽으로 버튼이 늘어선다

@@ -283,13 +283,22 @@ func _process(delta: float) -> void:
 		session.combat_system._prof_add("UI·효과", us)
 	# 배속: 한 프레임을 1배속 크기의 조각으로 나눠 여러 번 계산한다.
 	# 공격 주기·충돌이 배속과 상관없이 1배속과 같게 나온다.
+	session.run_flow_system.turbo_tick(delta)
 	var steps := ceili(session.game_speed)
 	# 프레임이 한 번 크게 끊겨도(창 끌기·버벅임) 한 조각이 1/20초를 넘지 않게: 구체가 지뢰·벽을 건너뛰지 않는다
 	var dt := minf(delta, 0.05) * session.game_speed * session.abilities_system.skill_speed_factor() / steps
+	# '최대' x8을 넘는 조각은 계산 시간 한도 안에서만: 기기가 못 버티면 실제 배속이 내려간다 (렉 대신)
+	var free_steps := mini(steps, 8)
+	var t0 := Time.get_ticks_usec()
+	var done := 0
 	for i in steps:
+		if i >= free_steps and Time.get_ticks_usec() - t0 > BinduSession.SIM_BUDGET_US:
+			break
 		session.combat_system._sim_step(dt)
+		done += 1
 		if session.phase != BinduSession.Phase.WAVE:
 			break
+	session.speed_real = session.game_speed * done / float(steps)
 
 
 func _legacy_card_layout() -> void:
