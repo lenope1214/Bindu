@@ -370,14 +370,13 @@ func _build_ui() -> void:
 				button.add_theme_stylebox_override(state_name, segment)
 	session.detail_btn = Button.new()
 	session.detail_btn.theme = session.card_dock.controls_theme
-	session.detail_btn.custom_minimum_size = Vector2(64, 36)
 	session.detail_btn.focus_mode = Control.FOCUS_NONE
 	session.detail_btn.pressed.connect(func():
 		session.tip_detail = not session.tip_detail
 		session.touch_tip_t = BinduSession.TOUCH_TIP_SEC * 3.0)  # 자세히는 읽을 게 많아 더 오래
 	session.detail_btn.visible = false
-	session.card_dock.inspector_header.add_child(session.detail_btn)
-	session.card_dock.inspector_header.move_child(session.detail_btn, 1)
+	# 기본 정보(수치·속성·몫) 바로 아래에 [자세히]/[간단히]: PC·터치 모두 (자리는 InfoPanel.detail_btn_rect)
+	session.card_dock.pic.add_child(session.detail_btn)
 	for b in [session.pause_btn, session.speed_btn, session.reroll_btn, session.skip_btn, session.skip_n_btn, session.skip_badge, session.auto_btn, session.start_btn, session.mute_btn, session.cancel_btn, session.bar_btn]:
 		b.focus_mode = Control.FOCUS_NONE
 	session.cards_system._update_auto_btn()

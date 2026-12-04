@@ -162,7 +162,9 @@ func tower_h() -> float:
 		h += _preview_size().y + 8.0
 	if share >= 0.0:
 		h += 22.0
-	h += 22.0  # 자세히 안내 / 구분선
+	h += detail_btn_h() + 10.0  # [자세히]/[간단히] 버튼 줄
+	if detail:
+		h += 10.0  # 버튼 아래 구분선 여백
 	if detail and is_instance_valid(tower):
 		var df: Dictionary = tower.dmg_factors()
 		h += 20.0 + _chain_rows(df["chain"]) * 46.0 + 4.0
@@ -173,6 +175,26 @@ func tower_h() -> float:
 		if tower.extras_text() != "":
 			h += 24.0
 	return h
+
+
+## 기본 정보(제목·수치·속성·조준·지원·예시·몫)가 끝나는 높이: 그 바로 아래에 [자세히] 버튼.
+func basic_end_y() -> float:
+	var y := tower_header_h() + 8.0 + 142.0 + support_h()
+	if preview_visible:
+		y += _preview_size().y + 8.0
+	if share >= 0.0:
+		y += 22.0
+	return y
+
+
+func detail_btn_h() -> float:
+	return 36.0 if game.touch_ui else 28.0
+
+
+## [자세히]/[간단히] 버튼 자리 (InfoPanel 안 좌표). 버튼은 card_dock이 매 프레임 여기에 맞춘다.
+func detail_btn_rect() -> Rect2:
+	var bw := 112.0 if game.touch_ui else 96.0
+	return Rect2(0, basic_end_y() + 4.0, bw, detail_btn_h())
 
 
 func card_h() -> float:
@@ -458,15 +480,20 @@ func _draw_tower() -> void:
 		draw_rect(Rect2(bx, y + 4, bw * clampf(share, 0, 1), 8), GREEN)
 		_txt(Vector2(w - 34, y + 13), "%d%%" % roundi(share * 100.0), 12, Color(0.7, 1, 0.7))
 		y += 22.0
+	# 바로 아래 [자세히]/[간단히] 버튼(card_dock이 detail_btn_rect에 둠) 옆 안내
+	var br := detail_btn_rect()
 	if not detail:
-		if game.touch_ui:
-			_txt(Vector2(0, y + 15), "[자세히]: 피해 내역·반응", 12, DIM)
-		else:
-			Glyph.keycap(self, font, Vector2(40, y + 3), "Shift", 11)
-			_txt(Vector2(48, y + 15), "피해 내역·반응", 12, DIM)
+		var hx := br.end.x + 10.0
+		var hy := br.position.y + br.size.y * 0.5 + 5.0
+		if not game.touch_ui:  # 마우스: 누르고 있는 동안만 보는 Shift도 그대로
+			var kw := _tw("Shift", 11) + 8.0
+			Glyph.keycap(self, font, Vector2(hx + kw, hy - 13.0), "Shift", 11)
+			hx += kw + 6.0
+		_txt(Vector2(hx, hy), "피해 내역·반응", 12, DIM, w - hx)
 		return
-	draw_line(Vector2(0, y + 8), Vector2(w, y + 8), Color(1, 1, 1, 0.08), 1)
-	y += 22.0
+	y = br.end.y + 8.0
+	draw_line(Vector2(0, y), Vector2(w, y), Color(1, 1, 1, 0.08), 1)
+	y += 8.0
 	# 피해 만들기: 곱셈 사슬
 	var df := tw.dmg_factors()
 	_txt(Vector2(0, y + 10), "피해 만들기", 12, DIM)

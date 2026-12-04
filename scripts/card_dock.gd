@@ -26,7 +26,7 @@ var footer: Panel
 var skip_group: Panel
 var controls_theme := make_controls_theme()
 var side: FloatPanel  # 오브젝트·카드 정보창 (공용 떠 있는 창 틀: 옮기기·압정·접기·닫기)
-var inspector_header: HBoxContainer  # 머리 줄의 창별 버튼 칸 (방향 변경·터치 자세히)
+var inspector_header: HBoxContainer  # 머리 줄의 창별 버튼 칸 (방향 변경). [자세히]는 기본 정보 바로 아래(InfoPanel)
 var direction_btn: Button
 var close_btn: Button
 var inspector_dismissed := false  # X로 닫으면 명시적으로 자세히를 다시 켤 때까지 유지
@@ -670,7 +670,11 @@ func tick() -> void:
 	side.z_index = 21 if game.get_tree().paused else 1
 	if side.visible and game.get_tree().paused:
 		game.ui_root.move_child(side, game.ui_root.get_child_count() - 1)  # GUI 입력 순서도 일시정지 막 위로 올린다.
-	game.detail_btn.visible = side.visible and shown_tower != null and game.touch_ui
+	game.detail_btn.visible = side.visible and shown_tower != null and pic.mode == "tower" and pic.visible
+	if game.detail_btn.visible:
+		var r: Rect2 = pic.detail_btn_rect()
+		game.detail_btn.position = r.position
+		game.detail_btn.size = r.size
 	game.start_btn.visible = game.phase == game.Phase.READY and not blocked
 	game.start_btn.disabled = gift_waiting
 	game.cancel_btn.disabled = gift_waiting
@@ -1028,7 +1032,7 @@ func _update_side() -> void:
 ## 보고 있는 오브젝트(shown_tower)는 가리지 않는다. 비슷하면 지금 쪽에 머문다(왔다 갔다 하지 않게).
 func _place_side(size: Vector2, cards: bool) -> void:
 	var w := clampf(size.x * 0.28, 240.0, 330.0)
-	# 머리 줄 버튼(방향 변경·자세히·압정·접기·닫기)이 다 들어가게: 터치는 짧은 이름, 그래도 모자라면 창을 넓힌다
+	# 머리 줄 버튼(방향 변경·압정·접기·닫기)이 다 들어가게: 터치는 짧은 이름, 그래도 모자라면 창을 넓힌다
 	direction_btn.text = "방향" if game.touch_ui else "방향 변경"
 	side.set_touch(game.touch_ui)
 	w = maxf(w, side.get_combined_minimum_size().x)

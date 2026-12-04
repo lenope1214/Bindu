@@ -3504,14 +3504,35 @@ func _meta_misc() -> void:
 	main.card_dock.inspected_tower = dt
 	main.tip_frame = -10
 	main.frame_system._process(4.0)
-	var touch_detail_btn: bool = main.detail_btn.is_visible_in_tree() and main.detail_btn.get_parent() == dock.inspector_header
+	dock.tick()
+	var touch_detail_btn: bool = main.detail_btn.is_visible_in_tree() and main.detail_btn.get_parent() == dock.pic
 	main.detail_btn.pressed.emit()
 	main.frame_system._process(0.0)
+	dock.tick()
 	var touch_detail_kept: bool = main.field_view_system._tip_detail_on() and dock.shown_tower == dt and main.field_view_system._ring_target() == dt and dock.pic.detail
 	main.touch_ui = false
 	main.tip_detail = false
 	dock.close_inspector()
-	ok("UI-16", touch_detail_btn and touch_detail_kept, "터치 인스펙터는 시간 경과 후에도 유지, 헤더 자세히로 상세 수치 전환")
+	ok("UI-16", touch_detail_btn and touch_detail_kept, "터치 인스펙터는 시간 경과 후에도 유지, 기본 정보 아래 [자세히]로 상세 수치 전환")
+	# 마우스도 같은 [자세히] 버튼: 기본 정보(수치·속성·몫) 바로 아래, 누르면 Shift 없이 자세히가 유지되고 [간단히]로 돌아감
+	main.card_dock.inspected_tower = dt
+	main.frame_system._process(0.0)
+	dock.tick()
+	var pc_btn: bool = main.detail_btn.is_visible_in_tree() and main.detail_btn.get_parent() == dock.pic \
+			and is_equal_approx(main.detail_btn.position.y, dock.pic.basic_end_y() + 4.0) and main.detail_btn.text.begins_with("자세히")
+	main.detail_btn.pressed.emit()
+	main.frame_system._process(0.0)
+	dock.tick()
+	var pc_on: bool = main.field_view_system._tip_detail_on() and dock.pic.detail and main.detail_btn.text.begins_with("간단히") and dock.shown_tower == dt
+	main.detail_btn.pressed.emit()
+	main.frame_system._process(0.0)
+	dock.tick()
+	var pc_off: bool = not main.field_view_system._tip_detail_on() and not dock.pic.detail
+	main.tip_detail = true
+	dock.close_inspector()
+	main.frame_system._process(0.0)
+	var pc_reset: bool = not main.tip_detail
+	ok("UI-26", pc_btn and pc_on and pc_off and pc_reset, "마우스 [자세히] 버튼: 기본 정보 아래 %s, 켜기 %s, 끄기 %s, 창 닫으면 기본 %s" % [pc_btn, pc_on, pc_off, pc_reset])
 	main.phase = main.Phase.READY
 	main.card_dock.inspected_tower = dt
 	main.interaction_system.selected = [dt]

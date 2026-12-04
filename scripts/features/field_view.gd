@@ -268,11 +268,11 @@ func _draw_tooltip() -> void:
 		_draw_tip_ctrl(p + Vector2(8, 6 + lines.size() * lh), fs, lh, acts)
 
 
-## 정보창 자세히: Shift를 누르고 있거나 터치 [자세히]. 기본 정보창은 숫자만, 올린 오브젝트는 공격 범위만 그리고
+## 정보창 자세히: Shift를 누르고 있거나 정보창 [자세히] 버튼(PC·터치). 기본 정보창은 숫자만, 올린 오브젝트는 공격 범위만 그리고
 ## 별 흡수 둘레·바람 버프 둘레(주변과 주고받는 범위)는 자세히일 때만.
 func _tip_detail_on() -> bool:
 	var session: BinduSession = self.session
-	return Input.is_key_pressed(KEY_SHIFT) or (session.touch_ui and session.tip_detail)
+	return Input.is_key_pressed(KEY_SHIFT) or session.tip_detail
 
 
 ## 자세히일 때 둘레를 그릴 오브젝트: 마우스 아래, 터치는 [자세히]를 누르느라 손가락이 떠나도 정보창의 오브젝트.

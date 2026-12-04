@@ -16,15 +16,14 @@ func _process(delta: float) -> void:
 	if session.coin_stage > 0 and not session.get_tree().paused:
 		session.perks_system._coin_step(delta)
 	session.touch_tip_t -= delta
-	# 터치 자세히는 유지 중인 인스펙터를 기준으로 표시한다.
-	var tip_on := session.touch_ui and not session.title_label.visible and (is_instance_valid(session.card_dock.inspected_tower) if session.card_dock.active() else Engine.get_process_frames() - session.tip_frame <= 2)
+	# 자세히(버튼으로 켠 것)는 유지 중인 인스펙터를 기준으로 남는다: 정보창이 닫히면 기본으로.
+	var tip_on := not session.title_label.visible and (is_instance_valid(session.card_dock.inspected_tower) if session.card_dock.active() else Engine.get_process_frames() - session.tip_frame <= 2)
 	if session.touch_ui or session.phase == BinduSession.Phase.PLACE:
 		session.fx_layer.queue_redraw()  # PLACE: 올린 오브젝트 설명(place_note)이 마우스를 따라가게. 정보창이 떠 있는지(tip_frame)를 매 프레임 알도록 (쉬는 시간엔 다시 그리지 않는 프레임이 있다)
 	if not tip_on:
 		session.tip_detail = false
-	session.detail_btn.visible = tip_on
 	session.aim_ok_btn.visible = session.interaction_system._ok_btn_on() and not session.get_tree().paused
-	session.detail_btn.text = "간단히" if session.tip_detail else "자세히"
+	session.detail_btn.text = "간단히 ▴" if session.field_view_system._tip_detail_on() else "자세히 ▾"
 	session.field_overlay_system._place_apply_btn()
 	for c in [session.hint, session.skip_badge, session.hide_btn]:
 		c.self_modulate.a = 0.12 if Engine.get_process_frames() - session.tip_fade.get(c, -10) <= 2 else 1.0

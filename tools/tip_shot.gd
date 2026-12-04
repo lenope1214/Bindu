@@ -18,6 +18,8 @@ func _initialize():
 	Meta.sim_phone = a.size() > 3 and a[3] == "phone"
 	main = load("res://main.tscn").instantiate()
 	VirtualInput.mount(main, root)
+	Tutorial.done = true
+	Tutorial.play_done = true
 	steps = [
 		func():
 			Meta.ui_scale = z
@@ -25,6 +27,8 @@ func _initialize():
 			main.hud_system._apply_ui_scale()
 			main.onboarding_system.tut_first = false
 			Tutorial.loaded = true
+			if main.tut and main.tut.visible:
+				main.tut.close()
 			for tp in Tutorial.TOPICS:
 				Tutorial.seen[tp["id"]] = true
 			main.progression_system._close_title(),

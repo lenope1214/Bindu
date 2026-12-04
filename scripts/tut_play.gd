@@ -66,7 +66,7 @@ const STEPS := [
 		"pc": "공명 카드를 넣고, 두 오브젝트를 가까이(빛나는 원 안) 두세요. 가까운 오브젝트 하나당 피해가 늘어요",
 		"touch": "공명 카드를 넣고, 두 오브젝트를 가까이(빛나는 원 안) 두세요. 가까운 오브젝트 하나당 피해가 늘어요"},
 	{"id": "info", "ch": 1, "rest": 3, "when": "rest", "name": "오브젝트 정보창",
-		"pc": "오브젝트에 마우스를 올려 정보창을 보고, Shift를 눌러 자세히 보세요",
+		"pc": "오브젝트에 마우스를 올려 정보창을 보고, 정보 아래 [자세히]를 눌러 보세요(Shift를 누르고 있어도 돼요)",
 		"touch": "오브젝트를 짧게 눌러 정보창을 보고, [자세히]를 눌러 보세요"},
 	{"id": "preview", "ch": 2, "rest": 4, "when": "rest", "name": "다음 웨이브 예고",
 		"pc": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 오브젝트 하나를 그 길 쪽으로 돌려 보세요",
@@ -1214,7 +1214,7 @@ func _draw_marks() -> void:
 			var tw := _first(Elem.FIRE)
 			if tw:
 				_ring(_world_to_ui(tw.position), 24.0 * z)
-			if _touch():
+			if m.detail_btn.is_visible_in_tree():
 				_box(m.detail_btn)
 		"ley":
 			for p in m.abilities_system.ley_live_pts():
