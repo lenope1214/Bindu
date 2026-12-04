@@ -776,6 +776,33 @@ const LATE_FROM := {"blink": "late_blink_from", "armor": "late_armor_from", "men
 const LATE_NAMES := {"blink": "깜빡 구체", "armor": "갑옷 구체", "mender": "치유 구체", "phase": "흐림 구체", "devour": "포식 구체"}
 const LATE_DESC := {"blink": "깜빡 구체(보라 점선 고리: 몇 초마다 앞으로 순간이동, 깜빡이면 곧 뜀. 기절·속박 중엔 못 뜀)", "armor": "갑옷 구체(두꺼운 테두리: 맞을 때마다 피해가 조금씩 깎임, 큰 한 방·화상·중독·반응엔 약함. 맞을수록 깨짐)", "mender": "치유 구체(초록 십자: 주변 구체 체력을 채움. 화상·중독 걸린 구체는 절반, 침묵이면 멈춤)", "phase": "흐림 구체(파란 고리: 흐려진 동안 탄·광선 피해 30%만. 화상·중독·장판·반응은 그대로)", "devour": "포식 구체(붉은 입: 무리 사이에서 조금 빠르게 와 닿은 구체를 삼켜 커지고 중앙 피해가 늘어남)"}
 var late_n := {}  # 이번 웨이브에 나온 후반 구체 수 (치유·포식 상한)
+## 구체 종류 개편 (2026-12-04): 일반 몸 새 종류·보스 종류 이름·안내 (Orb.species·boss_t)
+const BODY_IDS := ["zigzag", "shell", "nest"]
+const BODY_FROM := {"zigzag": "zig_from", "shell": "shell_from", "nest": "nest_from"}
+const BODY_NAMES := {"zigzag": "갈지자 구체", "shell": "껍질 구체", "nest": "둥지 구체", "brood": "둥지 새끼"}
+const BODY_DESC := {"zigzag": "갈지자 구체(청록, 머리 위 물결: 좌우로 크게 흔들며 와서 직선 공격이 빗나가기 쉬움. 장판·관통·광역에 약함)", "shell": "껍질 구체(누런 몸: 맞으면 잠깐 껍질에 숨어 멈추고 직접 피해 40%만. 화상·중독·출혈·장판·반응은 그대로)", "nest": "둥지 구체(분홍 큰 몸: 느리게 오며 몇 초마다 작은 새끼를 낳음. 먼저 잡으면 끝)"}
+const BOSS_IDS := ["summon", "giant", "split", "charge"]
+const BOSS_NAMES := {"": "보스", "summon": "소환사", "giant": "껍데기 거인", "split": "분열 왕", "split_mid": "분열 조각", "charge": "돌진 뿔"}
+var boss_parts := 0  # 분열 왕: 아직 살아 있는 중간 조각 수 (다 잡으면 보스 처치 보상)
+
+
+static func body_from(id: String) -> int:
+	return int(Rules.t(BODY_FROM[id]))
+
+
+## 새 종류가 일반 구체 중에서 차지하는 비율 (처음 body_share, 10웨이브마다 +step, 최대 max).
+static func body_share(id: String, w: int) -> float:
+	var f := body_from(id)
+	if w < f:
+		return 0.0
+	return minf(Rules.t("body_share") + Rules.t("body_share_step") * floorf((w - f) / 10.0), Rules.t("body_share_max"))
+
+
+## 웨이브 w 보스 종류: 소환사 → 껍데기 거인 → 분열 왕 → 돌진 뿔 순서로 반복 (boss_vary 0이면 늘 소환사).
+static func boss_type(w: int) -> String:
+	if Rules.t("boss_vary") <= 0.0:
+		return "summon"
+	return BOSS_IDS[posmod(int(w / 5) - 1, BOSS_IDS.size())]
 
 
 static func late_from(id: String) -> int:

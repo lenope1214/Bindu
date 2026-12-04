@@ -104,15 +104,27 @@ func _update_preview() -> void:
 	info_l.append(["다음 웨이브 %d: 구체 %d개, 진입 방향 %d곳" % [nw, session.spawn_count(nw), session.lanes.size()], W])
 	if session.mp_next_extra > 0:
 		info_l.append(["상대가 보낸 구체 +%d개 (이번 웨이브 구체와 같은 세기, 아무 방향)" % session.mp_next_extra, Color(1, 0.55, 0.45)])
-	var firsts := {4: "빠른 구체", 7: "단단한 구체", 8: "보호막 두른 구체(먼저 보호막을 깎아야 함)", 12: "분열 구체(터지면 둘로 나뉨)", 11: "이제부터 구체 체력이 웨이브마다 %d%%씩 곱으로 늘어남" % roundi((Rules.hp_growth - 1.0) * 100)}
+	var bon: bool = session.spawning_system.bodies_on()
+	var firsts := {4: "빠른 구체(뾰족: 웅크렸다가 짧게 돌진, 감속·경직이면 끊김)" if bon else "빠른 구체", 7: ("단단한 구체(네모, 앞 방패: 앞에서 맞으면 피해 %d%%, 옆·뒤에서 맞으면 %d%%. 장판·화상·중독은 그대로)" % [roundi(Rules.t("tank_front") * 100), roundi(Rules.t("tank_back") * 100)]) if bon else "단단한 구체", 8: "보호막 두른 구체(먼저 보호막을 깎아야 함)", 12: "분열 구체(터지면 둘로 나뉨)", 11: "이제부터 구체 체력이 웨이브마다 %d%%씩 곱으로 늘어남" % roundi((Rules.hp_growth - 1.0) * 100)}
+	if bon:
+		var sw := int(Rules.t("swarm_from"))
+		firsts[sw] = (firsts[sw] + ", " if firsts.has(sw) else "") + "무리(일반 구체가 3~4개씩 붙어 대열로 옴. 광역·관통·연쇄로 한 번에)"
 	for f in [[Rules.resist_from, "저항 구체(같은 색 점선 고리: 그 속성 피해를 덜 받음. 오브젝트에서 그 속성이 차지하는 만큼, 최대 60%)"], [Rules.sturdy_from, "굳센 구체(회색 쐐기: 밀기·감속·기절·냉기 절반)"]]:
 		firsts[f[0]] = (firsts[f[0]] + ", " if firsts.has(f[0]) else "") + f[1]
 	var body := Color(0.85, 0.85, 0.9)
 	var mix := PackedStringArray()
-	for m in [[4, "fast", "빠른 구체(뾰족)"], [7, "tank", "단단한 구체(네모)"], [8, "shield", "보호막"], [12, "split", "분열"]]:
+	for m in [[4, "fast", "빠른 구체(뾰족%s)" % (", 돌진" if bon else "")], [7, "tank", "단단한 구체(네모%s)" % (", 앞 방패" if bon else "")], [8, "shield", "보호막"], [12, "split", "분열"]]:
 		if nw >= m[0]:
 			mix.append(m[2])
 			kinds.append([m[1], body, nw == m[0]])
+	if bon:
+		for id in BinduSession.BODY_IDS:
+			var bf := session.body_from(id)
+			if nw >= bf:
+				mix.append(BinduSession.BODY_NAMES[id] + " (일반 중 %d%%)" % roundi(session.body_share(id, nw) * 100))
+				kinds.append([id, Orb.BODY_COLORS[id], nw == bf])
+				if nw == bf:
+					firsts[bf] = (firsts[bf] + ", " if firsts.has(bf) else "") + BinduSession.BODY_DESC[id]
 	for id in BinduSession.LATE_IDS:
 		var lf := session.late_from(id)
 		if nw >= lf:
@@ -148,7 +160,8 @@ func _update_preview() -> void:
 			info_l.append([l, Color(1, 0.75, 0.85)])
 	else:
 		var bw := ceili(nw / 5.0) * 5
-		info_l.append(["다음 보스: 웨이브 %d (%d웨이브 뒤)" % [bw, bw - session.wave], Color(1, 0.75, 0.85)])
+		var bt: String = session.spawning_system.boss_kind(bw)
+		info_l.append(["다음 보스: 웨이브 %d (%d웨이브 뒤)%s" % [bw, bw - session.wave, "" if bt == "" else " · " + BinduSession.BOSS_NAMES[bt]], Color(1, 0.75, 0.85)])
 	if MapRule.is_map("spiral") and session.wave > 0 and session.wave % 5 == 0:
 		info_l.append(["회오리: 이번 웨이브부터 회전 방향이 바뀜", BinduSession.MAP_AFF_COLOR])
 	if MapRule.is_map("storm"):

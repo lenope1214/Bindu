@@ -9,7 +9,7 @@ enum Kind { NORMAL, FAST, TANK, BOSS }
 static var KIND := {
 	"fast_hp": 0.6,  # 빠른 구체 체력 배율
 	"fast_spd": 1.15,  # 빠른 구체 속도 배율
-	"tank_hp": 2.2,  # 단단한 구체 체력 배율
+	"tank_hp": 1.9,  # 단단한 구체 체력 배율 (2026-12-04 2.2 → 1.9: 앞 방패를 얻은 대신)
 	"tank_spd": 0.6,  # 단단한 구체 속도 배율
 	"boss_hp": 10.0,  # 보스 체력 배율 (성난 보스 모드는 더 곱함)
 	"boss_spd": 0.4,  # 보스 속도 배율
@@ -45,6 +45,28 @@ var heal_fx := 0.0  # 치유 맥동 그림 남은 시간
 var eaten := 0  # 포식: 삼킨 구체 수
 var digest_t := 0.0  # 포식: 소화하느라 멈춘 시간
 var prey: Object = null  # 포식: 쫓는 앞 구체
+## 구체 종류 개편 (2026-12-04, Rules body_*·dash_*·tank_*·zig_*·shell_*·nest_*·giant_*·split_*·charge_*)
+## species: 일반 몸의 새 종류 zigzag 갈지자 · shell 껍질 · nest 둥지 · brood 둥지 새끼. 빠른 구체는 돌진, 단단한 구체는 앞 방패(kind로).
+var species := ""
+var bodied := false  # 종류 행동이 켜진 구체 (body_on, 혼자 판). 꺼져 있으면 빠른·단단한도 예전처럼
+var dash_st := 0  # 돌진: 0 걷기 · 1 웅크림(예고) · 2 돌진
+var dash_left := 0.0  # 돌진: 지금 단계 남은 시간
+var zig_ph := 0.0  # 갈지자: 흔들기 위상
+var zig_off := 0.0  # 갈지자: 지금 옆으로 벗어난 거리
+var shell_t := 0.0  # 껍질: 숨어 있는 남은 시간
+var shell_cd := 0.0  # 껍질: 다시 숨을 수 있을 때까지
+var brood_t := 0.0  # 둥지: 다음 새끼까지
+var brood_n := 0  # 둥지: 낳은 새끼 수
+## 보스 종류: summon 소환사 · giant 껍데기 거인 · split 분열 왕 · split_mid 분열 조각 · charge 돌진 뿔 ("" = 예전 보스, 소환사와 같음)
+var boss_t := ""
+var plates := 0  # 껍데기 거인: 남은 껍데기 겹 (3 → 0)
+var crack_t := 0.0  # 껍데기 거인: 깨져서 멈춘 남은 시간
+var charge_st := 0  # 돌진 뿔: 0 걷기 · 1 예고선 · 2 돌진 · 3 기절
+var charge_left := 0.0  # 돌진 뿔: 지금 단계 남은 시간
+var charge_dir := Vector2.ZERO
+var charge_go := 0.0  # 돌진 뿔: 남은 돌진 거리
+const BODY_COLORS := {"zigzag": Color(0.74, 0.94, 0.92), "shell": Color(0.91, 0.82, 0.66), "nest": Color(0.91, 0.71, 0.8), "brood": Color(0.95, 0.81, 0.88)}
+var boss_reward := true  # 죽으면 보스 처치로 셈 (분열 왕은 마지막 조각만)
 var minion := false  # 보스가 부른 부하 (모드 '성난 보스'의 처치 점수 계산)
 var hp := 1.0
 var start_d := -1.0  # 처음 움직일 때 가야 할 곳까지 거리 (배속 '최대'의 압도 판정: 절반을 넘었나)
@@ -150,9 +172,14 @@ func radius() -> float:
 		Kind.FAST:
 			return 9.0
 		Kind.BOSS:
-			return 30.0
+			return 20.0 if boss_t == "split_mid" else 30.0
 	if late == "devour":
 		return 16.0 + minf(eaten * 1.5, 16.0)
+	match species:
+		"nest":
+			return 20.0
+		"brood":
+			return 6.0
 	return 9.0 + minf(max_hp, 12.0)
 
 
@@ -186,7 +213,7 @@ func step(delta: float) -> void:
 		return
 	if pincer_cd > 0.0: pincer_cd = maxf(pincer_cd - delta, 0.0)
 	# A6: 보스는 주기적으로 빠른 부하를 부른다
-	if kind == Kind.BOSS and main and silence_t <= 0.0:
+	if kind == Kind.BOSS and main and silence_t <= 0.0 and boss_t in ["", "summon"]:
 		minion_t -= delta
 		if minion_t <= 0.0:
 			minion_t = minion_every(main.wave)
@@ -248,6 +275,8 @@ func step(delta: float) -> void:
 	if root_timer > 0.0 or stagger_t > 0.0:
 		mult = 0.0
 	mult *= lane_k
+	if bodied:
+		mult = _body_step(delta, mult)
 	if late != "":
 		_late_step(delta, mult)
 		if digest_t > 0.0:
@@ -265,6 +294,8 @@ func step(delta: float) -> void:
 		position += (target - position).normalized().rotated(swirl) * speed * mult * delta
 	else:
 		position = position.move_toward(target, speed * mult * delta)
+	if species == "zigzag":
+		_zig_step(delta, mult)
 	if delta > 0.0:
 		walk_vel = (position - walk_from) / delta
 	_blood_step(delta)
@@ -317,6 +348,13 @@ func _redraw_if_changed() -> void:
 		| int(radius()) << 22
 	if kind == Kind.FAST:
 		sg |= posmod(roundi((target - position).angle() / TAU * 90.0), 90) << 30
+	if bodied:
+		# 돌진 단계·껍질·둥지 새끼 수·방패 방향이 바뀌면 다시 그린다 (웅크림·돌진은 움직이는 그림이라 매번)
+		sg ^= (dash_st + 1) * 0x9e3779b1 + int(shell_t > 0.0) * 0x7f4a7c15 + brood_n * 0x165667b1
+		if dash_st > 0:
+			sg ^= roundi(age * 30.0) * 0x27d4eb2f
+		if kind == Kind.TANK:
+			sg ^= (posmod(roundi(facing().angle() / TAU * 72.0), 72) + 1) * 0x61c88647
 	if Meta.orb_hp_on or (main and _field_view_port.tip_orb == self):
 		sg |= (ceili(hp) + 1) << 37
 	# 천천히 도는 표시는 초당 16~30번만 다시 그린다 (보호막 육각·저항 점선·저주 눈·메아리 바늘. 후반엔 구체 절반이 이것들이라 매 프레임 다시 그렸다)
@@ -411,6 +449,139 @@ func echo(frac: float, duration: float, src = null) -> void:
 	echo_frac = frac
 	echo_amt = 0.0
 	echo_src = src
+
+
+## 구체 종류 행동 (step에서, 이동 전). mult: 감속·기절을 반영한 이동 배율 → 종류 행동을 곱한 배율을 돌려준다.
+func _body_step(delta: float, mult: float) -> float:
+	var cc := root_timer > 0.0 or stagger_t > 0.0
+	if shell_cd > 0.0: shell_cd = maxf(shell_cd - delta, 0.0)
+	if kind == Kind.FAST:
+		# 돌진: 걷기 → 웅크림(예고, 느리게) → 돌진. 감속·경직·기절이 걸리면 돌진이 끊기고 처음부터
+		if not cc:
+			dash_left -= delta
+		match dash_st:
+			0:
+				mult *= Rules.t("dash_walk_spd")
+				if dash_left <= 0.0:
+					if slow_timer > 0.0:
+						dash_left = 0.5
+					else:
+						dash_st = 1
+						dash_left = Rules.t("dash_wind")
+			1:
+				mult *= 0.3
+				if dash_left <= 0.0:
+					dash_st = 2
+					dash_left = Rules.t("dash_t")
+			2:
+				if cc or slow_timer > 0.0 or dash_left <= 0.0:
+					dash_st = 0
+					dash_left = Rules.t("dash_walk")
+				else:
+					mult *= Rules.t("dash_mul")
+	match species:
+		"shell":
+			if shell_t > 0.0:
+				shell_t = maxf(shell_t - delta, 0.0)
+				mult = 0.0
+		"nest":
+			if silence_t <= 0.0 and not cc and brood_n < int(Rules.t("nest_n")):
+				brood_t -= delta
+				if brood_t <= 0.0:
+					brood_t = Rules.t("nest_iv")
+					brood_n += 1
+					if main:
+						_spawning_port.spawn_brood(self)
+	if kind != Kind.BOSS:
+		return mult
+	match boss_t:
+		"giant":
+			# 껍데기 거인: 체력이 1/3 깎일 때마다 껍데기 한 겹이 깨지며 멈추고 작은 구체 3개
+			var layers := clampi(ceili(hp / max_hp * 3.0 - 0.0001), 1, 3)
+			if layers < plates:
+				plates = layers
+				crack_t = Rules.t("giant_stop")
+				if main:
+					_spawning_port.giant_drop(self)
+			if crack_t > 0.0:
+				crack_t = maxf(crack_t - delta, 0.0)
+				mult = 0.0
+		"charge":
+			match charge_st:
+				0:
+					if not cc:
+						charge_left -= delta
+					if charge_left <= 0.0 and position.distance_to(target) > 140.0:
+						charge_st = 1
+						charge_left = Rules.t("charge_wind")
+						charge_dir = (target - position).normalized()
+				1:
+					mult = 0.0
+					if not cc:
+						charge_left -= delta
+					if charge_left <= 0.0:
+						charge_st = 2
+						charge_go = minf(Rules.t("charge_dist"), position.distance_to(target) - 70.0)
+				2:
+					mult = 0.0
+					if cc:
+						# 돌진 중 경직·기절: 돌진이 끊기고 오래 멈춘다
+						charge_st = 3
+						charge_left = Rules.t("charge_stun")
+					else:
+						var step := minf(Rules.t("charge_spd") * delta, charge_go)
+						position += charge_dir * step
+						charge_go -= step
+						if charge_go <= 0.0:
+							charge_st = 0
+							charge_left = Rules.t("charge_iv")
+				3:
+					mult = 0.0
+					charge_left -= delta
+					if charge_left <= 0.0:
+						charge_st = 0
+						charge_left = Rules.t("charge_iv")
+	return mult
+
+
+## 갈지자: 앞으로 걷는 길에서 옆으로 흔든다 (중앙 가까이 오면 줄어듦). 멈춘 동안은 흔들지 않는다.
+func _zig_step(delta: float, mult: float) -> void:
+	if mult <= 0.0:
+		return
+	zig_ph += delta * TAU / Rules.t("zig_period")
+	var amp := Rules.t("zig_amp") * (0.5 if Meta.map_id == "line" else 1.0)
+	var damp := clampf((position.distance_to(target) - 60.0) / 140.0, 0.0, 1.0)
+	var off := amp * sin(zig_ph) * damp
+	var fwd := (target - position).normalized()
+	position += fwd.orthogonal() * (off - zig_off)
+	zig_off = off
+
+
+## 지금 앞을 보는 방향 (걷는 방향, 멈춰 있으면 가는 곳).
+func facing() -> Vector2:
+	if walk_vel.length() > 1.0:
+		return walk_vel.normalized()
+	return (target - position).normalized() if target.distance_to(position) > 0.5 else Vector2.RIGHT
+
+
+## 오브젝트가 직접 맞힌 피해(반응·장판·지속 피해 제외)에 종류 행동을 건다. from: 때린 오브젝트 자리.
+## 단단한: 앞 방패 (앞 tank_arc 안 x tank_front, 옆·뒤 x tank_back, 침묵이면 방패 없음). 껍질: 맞으면 숨고, 숨은 동안 x shell_dmg.
+func body_direct(d: float, from: Vector2) -> float:
+	if not bodied:
+		return d
+	if kind == Kind.TANK and silence_t <= 0.0:
+		var to := from - position
+		if to.length() < 1.0:
+			return d
+		var front := absf(facing().angle_to(to)) <= deg_to_rad(Rules.t("tank_arc")) * 0.5
+		return d * (Rules.t("tank_front") if front else Rules.t("tank_back"))
+	if species == "shell":
+		if shell_t > 0.0:
+			return d * Rules.t("shell_dmg")
+		if shell_cd <= 0.0:
+			shell_t = Rules.t("shell_t")
+			shell_cd = shell_t + Rules.t("shell_cd")
+	return d
 
 
 ## 후반 구체 행동 (step에서). mult: 감속·기절을 반영한 이동 배율 (0이면 멈춤).
@@ -711,6 +882,8 @@ func _draw() -> void:
 	# 그림자
 	draw_circle(Vector2(3, 4), r, Color(0, 0, 0, 0.35))
 	var body := Color(0.85, 0.85, 0.9)
+	if BODY_COLORS.has(species):
+		body = BODY_COLORS[species]
 	if flash > 0.0:
 		body = Color.WHITE
 	if poison_t > 0.0:
@@ -721,19 +894,52 @@ func _draw() -> void:
 		body = body.lerp(Elem.COLORS[Elem.DARK], 0.35)
 	match kind:
 		Kind.FAST:
-			# 진행 방향을 향한 뾰족한 모양
+			# 진행 방향을 향한 뾰족한 모양 (돌진: 웅크리면 짧아지고 노란 점선 테두리, 돌진 중엔 노란 꼬리)
 			var d := (target - position).normalized()
-			draw_colored_polygon(PackedVector2Array([d * r * 1.6, d.orthogonal() * r, -d * r * 0.6, -d.orthogonal() * r]), body)
+			var sx := 0.7 if dash_st == 1 else 1.3 if dash_st == 2 else 1.0
+			if dash_st == 2:
+				for i in 3:
+					var o := d.orthogonal() * (i - 1) * r * 0.6
+					draw_line(o - d * r * 0.8, o - d * r * (2.6 + i % 2), Color(1.0, 0.82, 0.3, 0.7), 2.0)
+				body = body.lerp(Color(1.0, 0.95, 0.75), 0.6)
+			draw_colored_polygon(PackedVector2Array([d * r * 1.6 * sx, d.orthogonal() * r, -d * r * 0.6 * sx, -d.orthogonal() * r]), body)
+			if dash_st == 1:
+				for i in 8:
+					var a0 := TAU * i / 8 + age * 4.0
+					draw_arc(Vector2.ZERO, r + 6.0, a0, a0 + 0.4, 4, Color(1.0, 0.82, 0.3), 2.0)
 		Kind.TANK:
 			draw_rect(Rect2(Vector2(-r, -r), Vector2(r, r) * 2.0), body)
 			draw_rect(Rect2(Vector2(-r, -r), Vector2(r, r) * 2.0), Color(0.4, 0.4, 0.45), false, 3.0)
+			if bodied and silence_t <= 0.0:
+				# 앞 방패: 걷는 방향 쪽 두꺼운 호
+				var fa := facing().angle()
+				var half := deg_to_rad(Rules.t("tank_arc")) * 0.5
+				draw_arc(Vector2.ZERO, r * 1.45 + 5.0, fa - half, fa + half, 14, Color(0.66, 0.8, 1.0), 5.0)
 		Kind.BOSS:
-			draw_circle(Vector2.ZERO, r, body.darkened(0.15))
-			for i in 8:
-				var a := TAU * i / 8 + Time.get_ticks_msec() / 900.0
-				draw_line(Vector2(cos(a), sin(a)) * r, Vector2(cos(a), sin(a)) * (r + 8), Color(1, 0.3, 0.4), 3.0)
+			_draw_boss(r, body)
 		_:
-			draw_circle(Vector2.ZERO, r, body)
+			match species:
+				"shell":
+					if shell_t > 0.0:
+						# 숨음: 어두운 껍질, 금 하나
+						draw_circle(Vector2.ZERO, r + 2.0, Color(0.54, 0.42, 0.23))
+						draw_arc(Vector2.ZERO, r + 2.0, PI * 1.05, PI * 1.95, 10, Color(0.91, 0.76, 0.48), 3.0)
+						draw_line(Vector2(-r * 0.5, -r * 0.6), Vector2(r * 0.5, r * 0.6), Color(0.35, 0.27, 0.14), 2.0)
+					else:
+						draw_circle(Vector2.ZERO, r, body)
+						draw_arc(Vector2.ZERO, r - 1.5, PI * 0.15, PI * 0.85, 8, Color(0.54, 0.42, 0.23), 3.0)
+				"nest":
+					draw_circle(Vector2.ZERO, r, body)
+					draw_circle(Vector2.ZERO, r * 0.42, Color(0.66, 0.32, 0.48))
+					for i in int(Rules.t("nest_n")) - brood_n:
+						draw_circle(Vector2.from_angle(-PI / 2 + i * 0.7 - 0.7) * r * 0.72, 2.5, Color(0.95, 0.81, 0.88))
+				"zigzag":
+					draw_circle(Vector2.ZERO, r, body)
+					var wc := Color(0.31, 0.82, 0.77)
+					draw_arc(Vector2(-4.0, -r - 5.0), 4.0, PI, TAU, 6, wc, 2.0)
+					draw_arc(Vector2(4.0, -r - 5.0), 4.0, 0.0, PI, 6, wc, 2.0)
+				_:
+					draw_circle(Vector2.ZERO, r, body)
 	if late != "":
 		_draw_late(r)
 	var frac := clampf(hp / max_hp, 0.0, 1.0)
@@ -821,6 +1027,46 @@ func _draw() -> void:
 		var txt := str(ceili(hp))
 		var size := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 12)
 		draw_string(font, Vector2(-size.x / 2, 4), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.1, 0.15))
+
+
+## 보스 종류별 모양 (모두 붉은 가시 테두리. 거인: 남은 껍데기 겹 · 분열 왕: 가운데 금 · 돌진 뿔: 주황 가시와 뿔, 예고선)
+func _draw_boss(r: float, body: Color) -> void:
+	var spk := Color(1, 0.3, 0.4)
+	match boss_t:
+		"giant":
+			var cols := [Color(0.35, 0.37, 0.45), Color(0.48, 0.5, 0.58), body.darkened(0.15)]
+			for i in 3:
+				if 3 - i <= plates:
+					draw_circle(Vector2.ZERO, r * (1.0 - i * 0.17), cols[i])
+					draw_arc(Vector2.ZERO, r * (1.0 - i * 0.17), 0, TAU, 32, Color(0.05, 0.06, 0.09), 1.5)
+			if crack_t > 0.0:
+				draw_polyline(PackedVector2Array([Vector2(r * 0.2, -r * 0.9), Vector2(r * 0.45, -r * 0.45), Vector2(r * 0.25, -r * 0.1), Vector2(r * 0.55, r * 0.3)]), Color(0.05, 0.06, 0.09), 3.0)
+		"split", "split_mid":
+			draw_circle(Vector2.ZERO, r, body.darkened(0.15))
+			draw_line(Vector2(0, -r * 0.85), Vector2(0, r * 0.85), Color(0.3, 0.3, 0.4), 3.0)
+		"charge":
+			spk = Color(1.0, 0.69, 0.3)
+			draw_circle(Vector2.ZERO, r, Color(0.79, 0.72, 0.72).darkened(0.1) if flash <= 0.0 else body)
+			var d := charge_dir if charge_st in [1, 2] else facing()
+			draw_colored_polygon(PackedVector2Array([d * (r + 14.0), d * (r - 2.0) + d.orthogonal() * 9.0, d * (r - 2.0) - d.orthogonal() * 9.0]), spk)
+			if charge_st == 1:
+				var go := minf(Rules.t("charge_dist"), position.distance_to(target) - 70.0)
+				var k := 1.0 - charge_left / maxf(Rules.t("charge_wind"), 0.01)
+				draw_line(d * (r + 14.0), d * (r + 14.0 + go), Color(spk, 0.25), 12.0)
+				draw_dashes(d * (r + 14.0), d * (r + 14.0 + go * k), spk)
+			elif charge_st == 3:
+				draw_arc(Vector2.ZERO, r + 12.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
+		_:
+			draw_circle(Vector2.ZERO, r, body.darkened(0.15))
+	for i in 8:
+		var a := TAU * i / 8 + Time.get_ticks_msec() / 900.0
+		draw_line(Vector2(cos(a), sin(a)) * r, Vector2(cos(a), sin(a)) * (r + 8), spk, 3.0)
+
+
+func draw_dashes(a: Vector2, b: Vector2, col: Color) -> void:
+	var n := int(a.distance_to(b) / 10.0)
+	for i in n:
+		draw_line(a.lerp(b, float(i) / maxf(n, 1)), a.lerp(b, (i + 0.6) / maxf(n, 1)), col, 2.0)
 
 
 ## 방해 구체 표시: 그림자는 닿는 거리 옅은 보라 원, 흡수는 초록 송곳니, 표적은 쫓는 오브젝트 쪽 붉은 화살촉.

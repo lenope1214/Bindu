@@ -2075,6 +2075,8 @@ func hit(o: Orb, dmg: float, k := 1.0, extra := {}, can_split := true, force_cri
 	var ap := mf("pierce") if not in_rx and m("pierce") > 0 and not pattern in Pat.PROJECTILE else 0.0
 	if o.late != "" and not in_rx and not in_zone:
 		d = o.late_direct(d, k, ap)  # 후반 구체 갑옷·흐림: 직접 맞힌 공격만
+	if o.bodied and not in_rx and not in_zone:
+		d = o.body_direct(d, position)  # 단단한 구체 앞 방패·껍질 구체: 직접 맞힌 공격만
 	if o.jam == "leech" and not in_rx and o.silence_t <= 0.0:
 		leech()  # 흡수 구체: 맞힌 오브젝트 공격 속도를 빼앗는다 (침묵이면 못 함)
 	var rm := o.resist_mul(els)

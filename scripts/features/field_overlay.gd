@@ -206,7 +206,8 @@ func _boss_eta() -> float:
 	for i in range(1, pts.size()):
 		L += pts[i - 1].distance_to(pts[i])
 	L -= BinduSession.CORE_RADIUS + 30.0  # 보스 반지름만큼 먼저 닿는다
-	return L / (session.boss_plan["spd"] * Orb.KIND.boss_spd * session.orb_speed_mul * Modes.speed() * session.spawning_system.lane_k(session.boss_plan["a"]))
+	var gk := Rules.t("giant_spd") if session.spawning_system.boss_kind(session.boss_plan["wave"]) == "giant" else 1.0
+	return L / (session.boss_plan["spd"] * gk * Orb.KIND.boss_spd * session.orb_speed_mul * Modes.speed() * session.spawning_system.lane_k(session.boss_plan["a"]))
 
 
 ## 다음 보스 안내 (쉬는 시간에 미리 뽑아 둔 그대로).
@@ -214,13 +215,17 @@ func _boss_text() -> String:
 	var session: BinduSession = self.session
 	if session.boss_plan.is_empty():
 		return "보스 등장! 중앙에 닿으면 체력 3 감소"
-	var sp := PackedStringArray(["보스: 체력 %s" % session.num(ceilf(session.boss_plan["hp"] * Orb.KIND.boss_hp * Modes.boss_hp()))])
+	var bt: String = session.spawning_system.boss_kind(session.boss_plan["wave"])
+	var bhp := ceilf(session.boss_plan["hp"] * Orb.KIND.boss_hp * Modes.boss_hp())
+	if bt == "split":
+		bhp = ceilf(bhp / (1.0 + 2.0 * Rules.t("split_mid") + 4.0 * Rules.t("split_small")))
+	var sp := PackedStringArray(["%s: 체력 %s" % [BinduSession.BOSS_NAMES[bt] if bt != "" else "보스", session.num(bhp)]])
 	if session.boss_plan["resist"] >= 0:
 		sp.append("%s 저항" % Elem.NAMES[session.boss_plan["resist"]])
 	if session.boss_plan["sturdy"]:
 		sp.append("굳셈(밀기·감속·기절·냉기 절반)")
 	sp.append("웨이브 마지막에 나옴")
-	sp.append("%d초마다 빠른 부하 구체를 부름" % roundi(Orb.minion_every(session.boss_plan["wave"])))
+	sp.append(session.spawning_system.boss_desc(bt, session.boss_plan["wave"]))
 	return " · ".join(sp) + "\n보스 길: 화면의 분홍 선(흐르는 화살). 막지 않으면 나온 뒤 약 %d초에 중앙 (닿으면 체력 -%d)" % [roundi(_boss_eta()), int(Orb.KIND.boss_core)]
 
 

@@ -436,6 +436,7 @@ func _start_wave() -> void:
 	session.spawn_timer = 0.5
 	session.wave_time = 0.0
 	session.late_n = {}
+	session.boss_parts = 0
 	session.dps_hist.clear()
 	session.dps_t = 0.0
 	session.dps_n = 0

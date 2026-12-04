@@ -337,7 +337,7 @@ static func on_kill(o: Orb, now: float, combo: int) -> void:
 	if rx:
 		run["rx_kills"] = int(run["rx_kills"]) + 1
 		add("rx_kills")
-	if o.kind == Orb.Kind.BOSS:
+	if o.kind == Orb.Kind.BOSS and o.boss_reward:
 		add("boss_kills")
 		if rx:
 			raise("max:boss_rx", 1)

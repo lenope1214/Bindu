@@ -32,6 +32,7 @@ func _fresh(w := 5) -> void:
 	main.run_flow_system._apply_rules()
 	Rules.tune["map_on"] = 0.0  # 맵 규칙은 _maps()에서만 켠다 (다른 검사의 피해·카드 수치가 평원 규칙에 흔들리지 않게)
 	Rules.tune["fork_on"] = 0.0  # 쉬는 시간 갈림길은 _fork()에서만 켠다 (다른 검사는 늘 카드 선택지로)
+	Rules.tune["body_on"] = 0.0  # 구체 종류 행동(무리·돌진·방패·새 종류·보스 순환)은 _orb_kinds()에서만 켠다
 	Tower.dmg_mul = 1.0
 	Tower.spd_mul = 1.0
 	Tower.reach_mul = 1.0
@@ -1712,6 +1713,7 @@ func _orbs_cc() -> void:
 	sh.hurt(5.0)
 	ok("ORB-02", is_equal_approx(sh.hp, 8.0) and sh.shield == 0.0, "보호막이 피해를 먼저 흡수")
 	_late_orbs()
+	_orb_kinds()
 	_late_curve()
 	_jam_orbs()
 	_skills()
@@ -4604,7 +4606,7 @@ func _lint() -> void:
 ## 후반 구체 다섯 종 (ORB-03)
 func _late_orbs() -> void:
 	var froms: Array = [main.late_from("blink"), main.late_from("armor"), main.late_from("mender"), main.late_from("phase"), main.late_from("devour")]
-	var share_ok: bool = main.late_share("blink", 99) == 0.0 and is_equal_approx(main.late_share("blink", 100), 0.08) and is_equal_approx(main.late_share("blink", 400), 0.2)
+	var share_ok: bool = main.late_share("blink", 29) == 0.0 and is_equal_approx(main.late_share("blink", 30), 0.08) and is_equal_approx(main.late_share("blink", 400), 0.2)
 	# 깜빡: 3.5초 뒤 90px 앞으로, 기절 중엔 안 뜀
 	var c: Vector2 = main.viewport_system.center()
 	var b := _orb(c + Vector2(500, 0), 10.0, Orb.Kind.NORMAL, 0.0)
@@ -4653,12 +4655,147 @@ func _late_orbs() -> void:
 	dv.step(0.01)
 	var dev_ok := prey.is_queued_for_deletion() and is_equal_approx(dv.max_hp, 40.0) and dv.core_dmg == 2 and dv.eaten == 1
 	# 안내: 처음 나오는 웨이브에 NEW
-	main.wave = 99
+	main.wave = 29
 	main.waves_system._update_preview()
 	var fresh: bool = main.wave_kinds.any(func(k): return k[0] == "blink" and k[2])
 	main.wave = 5
-	ok("ORB-03", froms == [100, 175, 250, 350, 500] and share_ok and held and jumped and armor_ok and heal_ok and phase_ok and dev_ok and fresh,
+	ok("ORB-03", froms == [30, 175, 40, 350, 500] and share_ok and held and jumped and armor_ok and heal_ok and phase_ok and dev_ok and fresh,
 		"후반 구체: 등장 %s 비율 %s 깜빡 %s/%s 갑옷 %s(%.1f·%.1f·%.1f) 치유 %s(%.1f·%.1f) 흐림 %s 포식 %s 안내 %s" % [str(froms), share_ok, held, jumped, armor_ok, d1, d2, d3, heal_ok, n1.hp, n2.hp, phase_ok, dev_ok, fresh])
+
+
+## 구체 종류 개편 (ORB-04~07, BOSS-02): 무리·돌진·방패·새 종류·보스 순환
+func _orb_kinds() -> void:
+	_fresh(10)
+	Rules.tune["body_on"] = 1.0
+	var c: Vector2 = main.viewport_system.center()
+	# 무리: 일반 구체가 같은 길목 구체 2~3개를 바로 뒤에 달고 나옴, 웨이브 수·길목 몫은 그대로
+	main.wave = 10
+	main.phase = main.Phase.WAVE
+	main.w_off = false
+	var share0: float = Rules.t("swarm_share")
+	Rules.tune["swarm_share"] = 1.0
+	main.lane_bag.assign([0, 1, 0, 0, 1, 0, 0])
+	main.to_spawn = 6
+	var lead: Orb = main.spawning_system._spawn_orb(Orb.Kind.NORMAL, main.spawning_system._roll_orb(10))
+	Rules.tune["swarm_share"] = share0
+	var n_sw: int = main.orbs.get_child_count()
+	var spent: int = 6 - main.to_spawn
+	var close := true
+	for o in main.orbs.get_children():
+		close = close and o.position.distance_to(lead.position) < 70.0 and o.kind == Orb.Kind.NORMAL
+	var lane_ok: bool = main.lane_bag.size() == 6 - spent and main.lane_bag.count(1) == 2
+	ok("ORB-04", n_sw >= 3 and n_sw <= 4 and spent == n_sw - 1 and close and lane_ok, "무리: 대열 %d개, 남은 수에서 %d 뺌, 붙어 나옴 %s, 길목 몫 %s" % [n_sw, spent, close, lane_ok])
+	_clear()
+	main.phase = main.Phase.PLACE
+	# 돌진: 걷기 → 웅크림(예고) → 돌진(x2.5), 감속이 걸리면 끊김
+	var f := _orb(c + Vector2(500, 0), 100.0, Orb.Kind.FAST, 60.0)
+	f.bodied = true
+	f.dash_left = 0.01
+	f.step(1.0 / 60.0)
+	var wind: bool = f.dash_st == 1
+	for i in 25: f.step(1.0 / 60.0)
+	var x0 := f.position.x
+	f.step(0.1)
+	var dash_v := (x0 - f.position.x) / 0.1
+	var dashing: bool = f.dash_st == 2
+	f.slow(0.8, 1.0)
+	f.step(1.0 / 60.0)
+	var cut: bool = f.dash_st == 0
+	ok("ORB-05", wind and dashing and absf(dash_v - f.speed * Rules.t("dash_mul") * f.lane_k) < 2.0 and cut,
+		"돌진: 예고 %s 돌진 %s(%.0fpx/초) 감속에 끊김 %s" % [wind, dashing, dash_v, cut])
+	# 방패: 앞에서 맞으면 x0.6, 옆·뒤 x1.4, 침묵이면 방패 없음, 장판·반응은 hit에서 빼고 부름
+	var tk := _orb(c + Vector2(300, 0), 100.0, Orb.Kind.TANK, 30.0)
+	tk.bodied = true
+	var front := tk.body_direct(10.0, c + Vector2(150, 30))
+	var back := tk.body_direct(10.0, c + Vector2(450, 0))
+	var side := tk.body_direct(10.0, c + Vector2(300, 150))
+	tk.silence_t = 1.0
+	var mute := tk.body_direct(10.0, c + Vector2(150, 0))
+	ok("ORB-06", is_equal_approx(front, 6.0) and is_equal_approx(back, 14.0) and is_equal_approx(side, 14.0) and is_equal_approx(mute, 10.0) and is_equal_approx(Orb.KIND.tank_hp, 1.9),
+		"방패: 앞 %.1f 뒤 %.1f 옆 %.1f 침묵 %.1f" % [front, back, side, mute])
+	# 새 종류: 갈지자 12·껍질 18·둥지 25, 일반 중 15%→10웨이브마다 +2%p→25%
+	var froms := [main.body_from("zigzag"), main.body_from("shell"), main.body_from("nest")]
+	var sh_ok: bool = main.body_share("zigzag", 11) == 0.0 and is_equal_approx(main.body_share("zigzag", 12), 0.15) and is_equal_approx(main.body_share("zigzag", 22), 0.17) and is_equal_approx(main.body_share("zigzag", 200), 0.25)
+	var z := _orb(c + Vector2(-500, 0), 10.0, Orb.Kind.NORMAL, 60.0)
+	z.bodied = true
+	z.species = "zigzag"
+	var dev := 0.0
+	for i in 120:
+		z.step(1.0 / 60.0)
+		dev = maxf(dev, absf(z.position.y - c.y))
+	var zig_ok := dev > Rules.t("zig_amp") * 0.8 and dev < Rules.t("zig_amp") * 1.1
+	var sl := _orb(c + Vector2(0, 300), 100.0, Orb.Kind.NORMAL, 60.0)
+	sl.bodied = true
+	sl.species = "shell"
+	var h1 := sl.body_direct(10.0, c)
+	var h2 := sl.body_direct(10.0, c)
+	var p0 := sl.position
+	sl.step(0.3)
+	var hid: bool = sl.position.distance_to(p0) < 0.01
+	sl.step(0.4)
+	var h3 := sl.body_direct(10.0, c)  # 다시 숨기 전 (2초)
+	var shell_ok := is_equal_approx(h1, 10.0) and is_equal_approx(h2, 4.0) and hid and is_equal_approx(h3, 10.0)
+	var ns := _orb(c + Vector2(0, -400), 30.0, Orb.Kind.NORMAL, 20.0)
+	ns.bodied = true
+	ns.species = "nest"
+	ns.max_hp = 42.0
+	ns.brood_t = 0.05
+	ns.step(0.1)
+	var broods: Array = main.orbs.get_children().filter(func(o): return o.species == "brood")
+	var nest_ok: bool = broods.size() == 1 and ns.brood_n == 1 and is_equal_approx(broods[0].max_hp, 6.0)
+	ns.silence_t = 10.0
+	ns.brood_t = 0.01
+	ns.step(0.1)
+	nest_ok = nest_ok and ns.brood_n == 1
+	main.wave = 11
+	main.waves_system._update_preview()
+	var fresh: bool = main.wave_kinds.any(func(k): return k[0] == "zigzag" and k[2])
+	ok("ORB-07", froms == [12, 18, 25] and sh_ok and zig_ok and shell_ok and nest_ok and fresh,
+		"새 종류: 등장 %s 비율 %s 갈지자 %.0fpx 껍질 %s(%.0f·%.0f·%.0f) 둥지 %s 안내 NEW %s" % [str(froms), sh_ok, dev, shell_ok, h1, h2, h3, nest_ok, fresh])
+	_clear()
+	# 보스 순환: 소환사 → 껍데기 거인 → 분열 왕 → 돌진 뿔
+	var cyc := [main.boss_type(5), main.boss_type(10), main.boss_type(15), main.boss_type(20), main.boss_type(25)]
+	main.wave = 10
+	var g := _orb(c + Vector2(400, 0), 100.0, Orb.Kind.BOSS, 20.0)
+	g.bodied = true
+	main.spawning_system._boss_trait(g)
+	g.hp = g.max_hp * 0.6
+	g.step(1.0 / 60.0)
+	var giant_ok: bool = g.boss_t == "giant" and g.plates == 2 and g.crack_t > 0.0 and main.orbs.get_child_count() == 4
+	_clear()
+	main.wave = 15
+	main.core_hp = 5
+	main.bonus_rerolls = 0
+	var k := _orb(c + Vector2(400, 0), 100.0, Orb.Kind.BOSS, 20.0)
+	k.bodied = true
+	main.spawning_system._boss_trait(k)
+	var king_hp := k.max_hp
+	k.hp = 0.0
+	main.combat_system._resolve(1.0 / 60.0)
+	var mids: Array = main.orbs.get_children().filter(func(o): return not o.is_queued_for_deletion() and o.boss_t == "split_mid")
+	var no_reward: bool = main.core_hp == 5
+	for m in mids: m.hp = 0.0
+	main.combat_system._resolve(1.0 / 60.0)
+	var smalls: int = main.orbs.get_children().filter(func(o): return not o.is_queued_for_deletion() and o.kind == Orb.Kind.NORMAL).size()
+	var split_ok: bool = mids.size() == 2 and no_reward and smalls == 4 and main.core_hp == 7 and absf(king_hp * (1.0 + 2.0 * 0.35 + 4.0 * 0.15) - 1000.0) < 3.0
+	_clear()
+	main.wave = 20
+	var ch := _orb(c + Vector2(500, 0), 100.0, Orb.Kind.BOSS, 20.0)
+	ch.bodied = true
+	main.spawning_system._boss_trait(ch)
+	ch.charge_left = 0.01
+	ch.step(1.0 / 60.0)
+	var x1 := ch.position.x
+	for i in 59: ch.step(1.0 / 60.0)  # 예고 1초 동안 멈춤
+	var held := absf(ch.position.x - x1) < 0.01
+	for i in 30: ch.step(1.0 / 60.0)
+	var charged := x1 - ch.position.x > Rules.t("charge_dist") - 1.0
+	var charge_ok: bool = ch.boss_t == "charge" and held and charged
+	_clear()
+	ok("BOSS-02", cyc == ["summon", "giant", "split", "charge", "summon"] and giant_ok and split_ok and charge_ok,
+		"보스 순환 %s 거인 %s 분열 왕 %s(조각 %d·작은 %d) 돌진 뿔 %s" % [str(cyc), giant_ok, split_ok, mids.size(), smalls, charge_ok])
+	Rules.tune["body_on"] = 0.0
+	main.wave = 5
 
 
 ## 방해 구체 (JAM-01~04)

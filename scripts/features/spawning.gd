@@ -149,7 +149,7 @@ func _roll_orb(w: int) -> Dictionary:
 	# 저항·굳셈: 쉬는 시간에 미리 알려 준 대로
 	var res := session.wave_resist if session.wave_resist >= 0 and session.multiplayer_system.wf() < session.resist_share(w) else -1
 	var y := session.multiplayer_system.wrange(-BinduSession.LINE_HALF + 20.0, BinduSession.LINE_HALF - 20.0) if Meta.map_id == "line" else 0.0
-	return {"a": a, "y": y, "hp": roundf(hp), "spd": spd, "resist": res, "sturdy": session.multiplayer_system.wf() < session.sturdy_share(w) or Vary.all_sturdy()}
+	return {"li": li, "a": a, "y": y, "hp": roundf(hp), "spd": spd, "resist": res, "sturdy": session.multiplayer_system.wf() < session.sturdy_share(w) or Vary.all_sturdy()}
 
 
 ## 다음 웨이브가 보스 웨이브면 보스를 미리 뽑아 둔다 (화면에 길·체력을 정확히 알려 주려고).
@@ -216,7 +216,14 @@ func _orb_path(a: float, y := 0.0) -> PackedVector2Array:
 	return pts
 
 
-func _spawn_orb(kind := -1, plan := {}) -> void:
+## 구체 종류 행동(무리·돌진·방패·새 종류·보스 순환)이 켜졌나: body_on, 혼자 판만 (멀티는 화면 맞추기가 안 돼 끔). 봇 비교용 BODY=0
+func bodies_on() -> bool:
+	var session: BinduSession = self.session
+	return Rules.t("body_on") > 0.0 and session.mp_mode == "" and not session.mp_ghost and OS.get_environment("BODY") != "0"
+
+
+## follower: 무리 대열의 뒤 칸 (앞 구체와 같은 길·체력, 종류·덧붙는 표시 없음). off: 나오는 자리를 이만큼 옮김.
+func _spawn_orb(kind := -1, plan := {}, follower := false, off := Vector2.ZERO) -> Orb:
 	var session: BinduSession = self.session
 	var o := Orb.new()
 	var p: Dictionary = plan if not plan.is_empty() else _roll_orb(session.wave)
@@ -233,23 +240,215 @@ func _spawn_orb(kind := -1, plan := {}) -> void:
 	o.main = session
 	if Meta.map_id == "spiral":
 		o.swirl = BinduSession.SPIRAL_SWIRL * MapRule.swirl_sign(session.wave)  # 회오리: 보스 웨이브가 끝나면 방향이 바뀐다
+	o.position += off
 	o.setup(kind, p["hp"], p["spd"])
 	o.resist_e = p["resist"]
 	o.sturdy = p["sturdy"]
+	o.bodied = bodies_on()
+	if o.bodied:
+		match kind:
+			Orb.Kind.BOSS:
+				_boss_trait(o)
+			Orb.Kind.FAST:
+				o.dash_left = session.multiplayer_system.wf() * Rules.t("dash_walk")  # 다 같이 돌진하지 않게
+			Orb.Kind.NORMAL:
+				if not follower:
+					_body_trait(o)
+	# 덧붙는 표시는 한 구체에 2개까지 (종류 행동이 켜졌을 때, 저항·굳셈 포함). 새 종류·무리 뒤 칸에는 안 붙음
+	var marks := int(o.resist_e >= 0) + int(o.sturdy)
+	var plain := not o.bodied or (o.species == "" and not follower)
 	# A4·A5: 보호막(8웨이브~), 분열(12웨이브~, 10웨이브는 보스·저항이 처음 겹침)
 	if kind == Orb.Kind.NORMAL or kind == Orb.Kind.TANK:
-		if session.wave >= 8 and session.multiplayer_system.wf() < minf(0.1 + 0.01 * session.wave, 0.3):
+		if session.wave >= 8 and session.multiplayer_system.wf() < minf(0.1 + 0.01 * session.wave, 0.3) and plain and (not o.bodied or marks < 2):
 			o.shield = (2.0 + session.wave * 0.3) * session.hp_growth(session.wave) * Rules.orb_hp
-		if session.wave >= 12 and session.multiplayer_system.wf() < 0.15:
+			marks += 1
+		if session.wave >= 12 and session.multiplayer_system.wf() < 0.15 and plain and (not o.bodied or marks < 2):
 			o.splits = true
 	if Vary.all_split() and kind != Orb.Kind.BOSS:
 		o.splits = true  # 이벤트 증식
-	if kind != Orb.Kind.BOSS:
+	if kind != Orb.Kind.BOSS and o.species == "" and not (o.bodied and follower):
 		_late_trait(o, p)
 		if o.late == "":
 			_jam_trait(o)
 	session.orbs.add_child(o)
 	session.combat_system.stat_in(o)
+	if o.bodied and kind == Orb.Kind.NORMAL and not follower and o.species == "" and o.late == "" and o.jam == "":
+		_swarm(o, p)
+	return o
+
+
+## 웨이브 w 보스 종류 (종류 행동이 꺼져 있으면 "" = 예전 보스).
+func boss_kind(w: int) -> String:
+	var session: BinduSession = self.session
+	return session.boss_type(w) if bodies_on() else ""
+
+
+## 보스 종류 한 줄 설명 (쉬는 시간 안내·보스 등장 글).
+func boss_desc(bt: String, w: int) -> String:
+	match bt:
+		"giant":
+			return "껍데기 3겹: 1/3씩 깎일 때마다 껍데기가 깨지며 %.1f초 멈추고 작은 구체 3개를 흩뿌려요. 멈춘 틈에 큰 한 방" % Rules.t("giant_stop")
+		"split":
+			return "죽으면 중간 조각 2개로, 조각이 죽으면 작은 구체 2개씩으로 갈라져요. 광역·연쇄에 약해요 (마지막 조각을 잡으면 보스 처치)"
+		"charge":
+			return "%d초마다 예고선을 긋고 %.0f초 뒤 %dpx 돌진해요. 돌진 중 경직·기절을 맞으면 끊기고 %d초 멈춰요" % [roundi(Rules.t("charge_iv")), Rules.t("charge_wind"), roundi(Rules.t("charge_dist")), roundi(Rules.t("charge_stun"))]
+	return "%d초마다 빠른 부하 구체를 불러요. 침묵이면 못 불러요" % roundi(Orb.minion_every(w))
+
+
+## 새 종류 (일반 몸 중 갈지자 12·껍질 18·둥지 25웨이브~). 둥지는 구체 2개 몫이라 남은 구체 수를 하나 더 쓴다 (보스 자리는 남김).
+func _body_trait(o: Orb) -> void:
+	var session: BinduSession = self.session
+	var x := session.multiplayer_system.wf()
+	for k in BinduSession.BODY_IDS:
+		var sh := session.body_share(k, session.wave)
+		if sh <= 0.0:
+			continue
+		if x < sh:
+			if k == "nest":
+				var keep := 2 if session.wave % 5 == 0 else 1
+				if session.phase != BinduSession.Phase.WAVE or session.to_spawn < keep:
+					return
+				session.to_spawn -= 1
+				_take_lane(-1)
+			o.species = k
+			break
+		x -= sh
+	match o.species:
+		"nest":
+			o.max_hp = ceilf(o.max_hp * Rules.t("nest_hp"))
+			o.hp = o.max_hp
+			o.speed *= Rules.t("nest_spd")
+			o.brood_t = Rules.t("nest_iv") * 0.5
+		"zigzag":
+			o.zig_ph = session.multiplayer_system.wf() * TAU
+
+
+## 남은 진입 순서(lane_bag)에서 길목 li 하나를 뺀다 (-1이면 아무거나). 무리·둥지가 구체 몫을 더 쓸 때 화살표 배지 수와 맞추려고.
+func _take_lane(li: int) -> bool:
+	var session: BinduSession = self.session
+	if session.lane_bag.is_empty():
+		return li < 0
+	if li < 0:
+		session.lane_bag.pop_back()
+		return true
+	var i := session.lane_bag.rfind(li)
+	if i < 0:
+		return false
+	session.lane_bag.remove_at(i)
+	return true
+
+
+## 무리 (6웨이브~): 일반 구체 swarm_share가 대열을 이끌고, 같은 길목에서 나올 일반 구체 2~3개가 바로 뒤에 붙는다.
+## 웨이브 구체 수·길목별 수는 그대로 (뒤 칸이 남은 구체 수와 그 길목 몫을 쓴다).
+func _swarm(lead: Orb, p: Dictionary) -> void:
+	var session: BinduSession = self.session
+	if session.wave < int(Rules.t("swarm_from")) or session.phase != BinduSession.Phase.WAVE or session.w_off or not p.has("li"):
+		return
+	if session.multiplayer_system.wf() >= Rules.t("swarm_share"):
+		return
+	var n := 2 + int(session.multiplayer_system.wf() < 0.5)
+	var keep := 1 if session.wave % 5 == 0 else 0  # 보스 자리
+	var out := (lead.position - lead.target).normalized()
+	var side := out.orthogonal()
+	var g := Rules.t("swarm_gap")
+	var slots := [out * g + side * g * 0.7, out * g - side * g * 0.7, out * g * 2.0]
+	for k in n:
+		if session.to_spawn <= keep or not _take_lane(p["li"]):
+			return
+		session.to_spawn -= 1
+		var fp := p.duplicate()
+		_spawn_orb(Orb.Kind.NORMAL, fp, true, slots[k])
+
+
+## 보스 종류 (소환사·껍데기 거인·분열 왕·돌진 뿔 순서로, BinduSession.boss_type)
+func _boss_trait(o: Orb) -> void:
+	var session: BinduSession = self.session
+	o.boss_t = session.boss_type(session.wave)
+	match o.boss_t:
+		"giant":
+			o.plates = 3
+			o.speed *= Rules.t("giant_spd")
+		"split":
+			# 조각까지 합친 체력이 예전 보스와 같게
+			o.max_hp = ceilf(o.max_hp / (1.0 + 2.0 * Rules.t("split_mid") + 4.0 * Rules.t("split_small")))
+			o.hp = o.max_hp
+		"charge":
+			o.charge_left = Rules.t("charge_iv") * 0.6
+
+
+## 둥지가 새끼 하나를 낳는다 (일반 구체보다 빠르고 작다).
+func spawn_brood(nest: Orb) -> void:
+	var session: BinduSession = self.session
+	var o := Orb.new()
+	o.main = session
+	o.position = nest.position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
+	o.from_a = nest.from_a
+	o.target = nest.target
+	o.swirl = nest.swirl
+	o.lane_k = nest.lane_k
+	var base_hp := nest.max_hp / maxf(Rules.t("nest_hp"), 0.01)
+	var base_spd := nest.speed / maxf(Rules.t("nest_spd"), 0.01) / (session.orb_speed_mul * Modes.speed())
+	o.setup(Orb.Kind.NORMAL, maxf(1.0, roundf(base_hp * Rules.t("nest_brood_hp"))), base_spd * Rules.t("nest_brood_spd"))
+	o.species = "brood"
+	o.bodied = true
+	o.resist_e = nest.resist_e
+	o.sturdy = nest.sturdy
+	o.born = session.run_game
+	session.orbs.add_child(o)
+	session.combat_system.stat_in(o)
+
+
+## 껍데기 거인 껍데기가 깨지면 작은 구체 3개를 흩뿌린다 (부하로 셈).
+func giant_drop(boss: Orb) -> void:
+	var session: BinduSession = self.session
+	for k in 3:
+		var o := Orb.new()
+		o.main = session
+		o.position = boss.position + Vector2.from_angle(TAU * k / 3.0 + randf()) * (boss.radius() + 12.0)
+		o.from_a = boss.from_a
+		o.target = boss.target
+		o.swirl = boss.swirl
+		o.lane_k = boss.lane_k
+		o.setup(Orb.Kind.NORMAL, maxf(1.0, roundf(boss.max_hp * Rules.t("giant_drop"))), session.orb_base_speed(session.wave))
+		o.bodied = true
+		o.minion = true
+		o.resist_e = boss.resist_e
+		o.born = session.run_game
+		session.orbs.add_child(o)
+		session.combat_system.stat_in(o)
+	burst(boss.position, Color(0.5, 0.52, 0.6), 16, 200.0)
+
+
+## 분열 왕이 죽으면 중간 조각 2개(보스 몸, 중앙 피해 1), 조각이 죽으면 작은 구체 2개씩.
+func split_boss(o: Orb) -> void:
+	var session: BinduSession = self.session
+	var king_hp := o.max_hp if o.boss_t == "split" else o.max_hp / maxf(Rules.t("split_mid"), 0.01)
+	for k in 2:
+		var c := Orb.new()
+		c.main = session
+		c.position = o.position + o.facing().orthogonal() * (14.0 if k == 0 else -14.0)
+		c.from_a = o.from_a
+		c.target = o.target
+		c.swirl = o.swirl
+		c.lane_k = o.lane_k
+		var spd := o.speed / (session.orb_speed_mul * Modes.speed())
+		if o.boss_t == "split":
+			c.setup(Orb.Kind.BOSS, maxf(1.0, ceilf(king_hp * Rules.t("split_mid"))), spd / Orb.KIND.boss_spd)
+			c.max_hp = maxf(1.0, ceilf(king_hp * Rules.t("split_mid")))  # setup의 보스 체력 배율은 빼고
+			c.hp = c.max_hp
+			c.boss_t = "split_mid"
+			c.core_dmg = 1
+			c.born = o.born
+		else:
+			c.setup(Orb.Kind.NORMAL, maxf(1.0, ceilf(king_hp * Rules.t("split_small"))), spd / Orb.KIND.boss_spd)
+			c.born = session.run_game
+		c.bodied = true
+		c.resist_e = o.resist_e
+		c.sturdy = o.sturdy
+		session.orbs.add_child(c)
+		session.combat_system.stat_in(c)
+	if o.boss_t == "split":
+		session.boss_parts = 2
 
 
 ## 후반 구체 (100·175·250·350·500웨이브~, Rules late_*). 종류마다 처음 late_share, 10웨이브마다 +late_share_step, 최대 late_share_max.
@@ -429,6 +628,7 @@ func spawn_minion(boss: Orb) -> void:
 	o.target = boss.target
 	o.setup(Orb.Kind.FAST, maxf(1.0, roundf(session.wave * 0.5 * session.hp_growth(session.wave) * Rules.orb_hp)), session.orb_base_speed(session.wave) + 6.0)
 	o.resist_e = boss.resist_e
+	o.bodied = boss.bodied
 	o.minion = true
 	session.orbs.add_child(o)
 	session.combat_system.stat_in(o)
@@ -447,6 +647,7 @@ func _spawn_child(parent: Orb) -> void:
 	o.setup(Orb.Kind.NORMAL, maxf(1.0, ceilf(parent.max_hp * 0.4)), parent.speed * 1.1 / (session.orb_speed_mul * Modes.speed()))
 	o.resist_e = parent.resist_e
 	o.sturdy = parent.sturdy
+	o.bodied = parent.bodied
 	session.orbs.add_child(o)
 	session.combat_system.stat_in(o)
 

@@ -28,7 +28,8 @@ func _sim_step(delta: float) -> void:
 			session.spawning_system._spawn_orb(Orb.Kind.BOSS if boss else -1, session.boss_plan if boss and session.boss_plan.get("wave", -1) == session.wave else {})
 			if boss:
 				session.boss_plan = {}
-				session.hud_system.big_banner("보스 등장!", Color(1, 0.35, 0.4))
+				var bt: String = session.spawning_system.boss_kind(session.wave)
+				session.hud_system.big_banner("보스 등장!" if bt == "" else "보스 등장: " + BinduSession.BOSS_NAMES[bt], Color(1, 0.35, 0.4))
 				session.sfx.play("boss", 0.0)
 
 	session.wave_time += delta
@@ -340,6 +341,13 @@ func _resolve(delta: float, preview := false) -> void:
 			session.combo += 1
 			session.combo_t = BinduSession.COMBO_KEEP
 			session.best_combo = maxi(session.best_combo, session.combo)
+			if o.kind == Orb.Kind.BOSS:
+				# 분열 왕: 왕과 첫 조각은 보스 처치가 아니고, 마지막 중간 조각을 잡을 때 보상
+				if o.boss_t == "split":
+					o.boss_reward = false
+				elif o.boss_t == "split_mid":
+					session.boss_parts -= 1
+					o.boss_reward = session.boss_parts <= 0
 			Ach.on_kill(o, session.run_game, session.combo)
 			ach_dirty = true
 			if session.combo >= 30:
@@ -357,7 +365,9 @@ func _resolve(delta: float, preview := false) -> void:
 			if o.splits:
 				for i in 2:
 					session.spawning_system._spawn_child(o)
-			if o.kind == Orb.Kind.BOSS:
+			if o.boss_t in ["split", "split_mid"]:
+				session.spawning_system.split_boss(o)
+			if o.kind == Orb.Kind.BOSS and o.boss_reward:
 				session.perks_system._heal_core(2)
 				session.bonus_rerolls += 1
 				session.progression_system._achieve("boss")

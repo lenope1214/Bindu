@@ -61,6 +61,17 @@ static func draw(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -
 			for k in 4:
 				var d := Vector2.from_angle(PI / 4 + k * PI / 2)
 				ci.draw_line(c + d * s * 0.6, c + d * s, col, maxf(2.0, s * 0.28))
+		# 새 종류 (orb.gd _draw와 같게, col = 몸 색)
+		"zigzag":
+			ci.draw_circle(c + Vector2(0, s * 0.2), s * 0.6, col)
+			ci.draw_arc(c + Vector2(-s * 0.3, -s * 0.6), s * 0.3, PI, TAU, 6, Color(0.31, 0.82, 0.77), maxf(1.5, s * 0.18))
+			ci.draw_arc(c + Vector2(s * 0.3, -s * 0.6), s * 0.3, 0.0, PI, 6, Color(0.31, 0.82, 0.77), maxf(1.5, s * 0.18))
+		"shell":
+			ci.draw_circle(c, s * 0.8, Color(0.54, 0.42, 0.23))
+			ci.draw_arc(c, s * 0.8, PI * 1.05, PI * 1.95, 8, Color(0.91, 0.76, 0.48), maxf(1.5, s * 0.22))
+		"nest":
+			ci.draw_circle(c, s * 0.85, col)
+			ci.draw_circle(c, s * 0.38, Color(0.66, 0.32, 0.48))
 		# 후반 구체 (orb.gd _draw_late와 같게)
 		"blink":
 			ci.draw_circle(c, s * 0.5, Color(0.85, 0.85, 0.9))

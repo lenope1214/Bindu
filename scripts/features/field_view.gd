@@ -393,7 +393,16 @@ func _draw_orb_tooltip() -> void:
 	tip_orb = o
 	if o:
 		var kinds := ["구체", "빠른 구체", "단단한 구체", "보스"]
-		var parts := PackedStringArray([kinds[o.kind], "체력 %d/%d" % [ceili(o.hp), roundi(o.max_hp)]])
+		var kname: String = kinds[o.kind]
+		if o.species != "":
+			kname = BinduSession.BODY_NAMES[o.species]
+		elif o.kind == Orb.Kind.BOSS and o.boss_t != "":
+			kname = "보스 · " + BinduSession.BOSS_NAMES[o.boss_t]
+		var parts := PackedStringArray([kname, "체력 %d/%d" % [ceili(o.hp), roundi(o.max_hp)]])
+		if o.bodied and o.kind == Orb.Kind.FAST: parts.append("돌진(웅크리면 곧 돌진, 감속·경직이면 끊김)")
+		if o.bodied and o.kind == Orb.Kind.TANK: parts.append("앞 방패(앞에서 맞으면 %d%%, 옆·뒤 %d%%)" % [roundi(Rules.t("tank_front") * 100), roundi(Rules.t("tank_back") * 100)])
+		if o.species == "shell" and o.shell_t > 0.0: parts.append("껍질에 숨음(직접 피해 %d%%)" % roundi(Rules.t("shell_dmg") * 100))
+		if o.late != "": parts.append(BinduSession.LATE_NAMES[o.late])
 		if pinned:
 			parts.insert(0, "적 정보 고정 · 빈 곳을 누르면 해제")
 		if o.shield > 0.0: parts.append("보호막 %d" % ceili(o.shield))
