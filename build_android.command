@@ -2,7 +2,7 @@
 # Bindu Google Play용 AAB 빌드 (macOS: Finder에서 더블클릭 또는 터미널 실행)
 #
 # 결과: 프로젝트 폴더에 Bindu.aab (업로드 키로 서명됨)
-# Play 내부 테스트까지: ./build_android.command upload "출시 노트" (키 ~/.appstoreconnect/play-key.json)
+# Play 프로덕션까지: ./build_android.command upload "출시 노트" (키 ~/.appstoreconnect/play-key.json)
 # 갤럭시에 직접 설치할 APK: ./build_android.command apk → Bindu.apk (버전 번호는 그대로)
 # 빌드가 끝나면 export_presets.cfg의 version/code를 1 올려 둔다 (Play는 같은 번호를 다시 받지 않음).
 # 업로드 키: keystore/bindu-upload.jks, 비밀번호: keystore/password.txt — 잃어버리면 Play Console에서 키 재설정 요청 필요. 꼭 백업.
@@ -38,5 +38,5 @@ mv -f build/android/Bindu.aab Bindu.aab
 rm -rf build/android
 sed -i '' "s/^version\/code=$CODE$/version\/code=$((CODE + 1))/" export_presets.cfg
 echo "완료: $PWD/Bindu.aab (versionCode $CODE, $(du -h Bindu.aab | cut -f1))"
-# ./build_android.command upload "출시 노트" → Play 내부 테스트에 올림 (tools/play_upload.py)
+# ./build_android.command upload "출시 노트" → Play 프로덕션에 올림 (PLAY_TRACK=alpha면 비공개 테스트) (tools/play_upload.py)
 if [[ "${1:-}" == upload ]]; then "${PLAY_PY:-python3}" tools/play_upload.py Bindu.aab "${2:-}"; fi

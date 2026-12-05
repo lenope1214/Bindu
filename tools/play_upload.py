@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Google Play 내부 테스트에 AAB 올리기 (Play Developer API, 서비스 계정).
+"""Google Play에 AAB 올리기 (기본 프로덕션, PLAY_TRACK=alpha면 비공개 테스트) (Play Developer API, 서비스 계정).
 
 사용: python3 tools/play_upload.py [Bindu.aab] [출시 노트] [draft|completed]
 키: ~/.appstoreconnect/play-key.json (저장소 밖, PLAY_KEY로 바꿀 수 있음). 필요: pip install 'pyjwt[crypto]' requests
@@ -14,7 +14,7 @@ import jwt
 import requests
 
 PKG = "kr.chat.anon.bindu"
-TRACK = os.environ.get("PLAY_TRACK", "internal")  # 비공개 테스트: alpha
+TRACK = os.environ.get("PLAY_TRACK", "production")  # 비공개 테스트: alpha, 내부 테스트: internal
 KEY = os.path.expanduser(os.environ.get("PLAY_KEY", "~/.appstoreconnect/play-key.json"))
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}"
 UP = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}"
