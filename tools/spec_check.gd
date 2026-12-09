@@ -2080,13 +2080,13 @@ func _fork() -> void:
 	var shown_c: Dictionary = main.picked
 	var flip_ok: bool = main.phase == main.Phase.PLACE and not shown_c.get("blind", false) and shown_c.get("flipped", false) and main.offer == [shown_c]
 	main.interaction_system._cancel_step()
-	var cancel_ok: bool = main.phase == main.Phase.CHOOSE and main.offer == [shown_c]
+	var cancel_ok: bool = main.phase == main.Phase.PLACE and main.picked == shown_c and main.offer == [shown_c] and not main.cancel_btn.visible
 	main.cards_system._on_reroll()
 	var lock_ok: bool = main.rerolls_left == 1 and main.offer == [shown_c] and not main.run_flow_system._can_skip()
 	main.cards_system._on_pick(shown_c)
 	main.cards_system._after_place(shown_c)
 	var undo_ok: bool = not main.cards_system.can_undo() and main.fork_queue.is_empty()
-	ok("FORK-06", flip_ok and cancel_ok and lock_ok and undo_ok, "깜깜이: 고르면 앞면으로 확정 %s, 취소해도 그 카드만 %s, 다시 뽑기·넘기기 막힘 %s, 놓은 뒤 되돌리기 없음 %s" % [flip_ok, cancel_ok, lock_ok, undo_ok])
+	ok("FORK-06", flip_ok and cancel_ok and lock_ok and undo_ok, "깜깜이: 고르면 앞면으로 확정 %s, 취소해도 계속 들고 취소 버튼 없음 %s, 다시 뽑기·넘기기 막힘 %s, 놓은 뒤 되돌리기 없음 %s" % [flip_ok, cancel_ok, lock_ok, undo_ok])
 	# 묶음: 보인 두 장을 모두 받음 (고르기 +1, 새로고침 막힘)
 	main.phase = main.Phase.CHOOSE
 	main.picks_left = 1

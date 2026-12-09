@@ -681,7 +681,8 @@ func tick() -> void:
 	game.skip_btn.disabled = gift_waiting
 	if gift_waiting:
 		game.start_btn.text = "진행 확인 중"
-	game.cancel_btn.visible = game.phase in [game.Phase.PLACE, game.Phase.AIM, game.Phase.MOVE] and not blocked
+	game.cancel_btn.visible = game.phase in [game.Phase.PLACE, game.Phase.AIM, game.Phase.MOVE] and not blocked \
+		and not (game.phase == game.Phase.PLACE and game.picked.get("flipped", false))  # 뒤집은 카드는 돌려놓을 수 없다
 	game.aim_ok_btn.visible = game.interaction_system._ok_btn_on() and not blocked
 	var actions: Array = [game.start_btn, game.cancel_btn, game.aim_ok_btn].filter(func(button): return button.visible)
 	var width := (240.0 if game.start_btn.visible else 144.0) * K
@@ -845,7 +846,7 @@ func operation_text() -> String:
 	match game.phase:
 		game.Phase.PLACE:
 			var content: Dictionary = game.cards_system._card_content(game.picked, 0)
-			return "%s 놓는 중 · %s" % [str(content.get("head", {}).get("name", "카드")), cancel]
+			return "%s 놓는 중 · %s" % [str(content.get("head", {}).get("name", "카드")), "뒤집은 카드라 취소할 수 없어요" if game.picked.get("flipped", false) else cancel]
 		game.Phase.AIM:
 			return ("방향 편집 중" if game.interaction_system.moving else "설치 방향 정하는 중") + " · " + cancel
 		game.Phase.MOVE:

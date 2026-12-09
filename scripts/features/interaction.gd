@@ -1154,6 +1154,10 @@ func _cancel_step() -> void:
 		session.phase = BinduSession.Phase.PLACE
 		session.hint.text = session.ui_layout_system._th(BinduSession.PLACE_HINT)
 	elif session.phase == BinduSession.Phase.PLACE:
+		if session.picked.get("flipped", false) and not TutPlay.on:
+			# 깜깜이: 뒤집은 카드는 고르는 순간 확정. 취소해도 내려놓지 않고 계속 든다 (놓을 곳만 바꿀 수 있음).
+			session.hud_system._show_toast("뒤집은 카드는 취소할 수 없어요. 놓을 곳을 골라 주세요")
+			return
 		_back_to_choose()
 
 
