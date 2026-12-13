@@ -346,7 +346,7 @@ static var LOB_RANGE := 420.0
 static var LOB_R := 30.0
 static var LOB_R_LV := 3.0
 static var LOB_LIFE := 2.5
-static var LOB_DPS := 3.4
+static var LOB_DPS := 2.9
 ## 빙결 감옥(얼음+어둠): 얼음 덩이가 날아간 길에 얼음 띠. 띠에 처음 닿은 구체를 멈추고 받는 피해 +50%.
 static var PRISON_IV := 7.0
 static var PRISON_RANGE := 300.0

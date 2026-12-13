@@ -823,7 +823,7 @@ func _well() -> void:
 	var d0 := other.dealt
 	other.hit(o, 1.0)
 	var got := other.dealt - d0
-	var fed := is_equal_approx(z.store - before, got * 0.2)
+	var fed := is_equal_approx(z.store - before, got * 0.12)  # 2026-12-13 20% → 12%
 	var own0 := z.store
 	vt.hit(o, 1.0)
 	var self_no := z.store == own0  # 자기 피해는 안 모음
@@ -835,7 +835,7 @@ func _well() -> void:
 	main.phase = main.Phase.CHOOSE
 	_clear()
 	ok("PAT-06", at_pack and fed and self_no and burst,
-		"중력 우물: 구체 무리에 (%s), 남의 피해 20%% 모음 (%s), 자기 피해 안 모음 (%s), 끝에 나눠 넣음 (%s)" % [at_pack, fed, self_no, burst])
+		"중력 우물: 구체 무리에 (%s), 남의 피해 12%% 모음 (%s), 자기 피해 안 모음 (%s), 끝에 나눠 넣음 (%s)" % [at_pack, fed, self_no, burst])
 
 
 ## 유도탄·혼불 감쇠 (2026-11-01): 유도탄은 휜 90도마다 -15%(최저 55%), 혼불은 2초 뒤 초당 -12%(최저 50%)
