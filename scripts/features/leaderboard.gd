@@ -25,7 +25,7 @@ func _toggle_board() -> void:
 	if not session.records_panel.visible:
 		session.board_box.visible = false
 		return
-	board_map = Meta.map_id
+	board_map = Meta.map_id if Meta.map_id in Meta.PICK_MAPS else "plain"
 	board_rules = Meta.rules if Meta.rules in Rules.IDS else Rules.IDS[0]
 	board_easy = Modes.easy()  # 쉽게 모드를 켰으면 쉽게 모드 기록
 	board_season = 0
@@ -241,7 +241,7 @@ func _board_chip_on(b: Button, on: bool) -> void:
 ## 필터 칩 다시 채우기 (시즌 목록이 늦게 오면 시즌 칩이 늘어난다)
 func _board_fill_chips() -> void:
 	var opts := {
-		"map": Meta.MAP_IDS.map(func(id): return [id, Meta.map_name(id), Meta.MAPS[id]["desc"]]),
+		"map": Meta.PICK_MAPS.map(func(id): return [id, Meta.map_name(id), Meta.MAPS[id]["desc"]]),
 		"rules": Rules.IDS.map(func(r): return [r, Rules.NAMES[r], ""]),
 		"kind": [["pure", "일반", "쉽게 모드 없이 한 판"], ["easy", "쉽게 모드", "쉽게 모드를 하나라도 쓴 판"]],
 		"season": [[0, "이번 시즌", ""]],

@@ -25,7 +25,7 @@ func _initialize():
 			if main.tut:
 				main.tut.close(),
 	]
-	for m in ["plain", "spiral", "cross", "storm", "line"]:
+	for m in Meta.PICK_MAPS:
 		steps.append(func():
 			if main.tut:
 				main.tut.close()

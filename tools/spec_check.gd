@@ -2429,15 +2429,23 @@ func _maps() -> void:
 	var map0: String = Meta.map_id
 	var mo: float = Rules.tune["map_on"]
 	Rules.tune["map_on"] = 1.0
-	var n_ok: bool = main.menu_system.map_cards.size() == Meta.MAP_IDS.size()
+	var n_ok: bool = main.menu_system.map_cards.size() == Meta.PICK_MAPS.size() and Meta.PICK_MAPS == ["plain", "spiral", "line"]
 	main.menu_system.map_cards[2].pressed.emit()
-	var picked: bool = Meta.map_id == Meta.MAP_IDS[2]
+	var picked: bool = Meta.map_id == Meta.PICK_MAPS[2]
+	# 십자로·폭풍은 고를 수 없음: ←/→로 돌려도 안 나오고, 저장에 남아 있으면 평원으로. 이어하기는 그대로 알아봄
+	var cyc_ok := true
+	for _i in Meta.PICK_MAPS.size() + 1:
+		main.menu_system._cycle_map(1)
+		cyc_ok = cyc_ok and Meta.map_id in Meta.PICK_MAPS
+	Meta.map_id = "cross"
+	Meta.fix()
+	var hidden_ok: bool = cyc_ok and Meta.map_id == "plain" and "cross" in Meta.MAP_IDS and "storm" in Meta.MAP_IDS
 	var sub_t: String = (main.menu_system.map_label.get_meta("sub") as Label).text.replace("\u2060", "")  # _kr_keep 줄바꿈 방지 문자
 	var aff_shown: bool = sub_t.contains("친화") and sub_t.contains(Elem.NAMES[MapRule.aff("elem")[0]])
 	Meta.map_id = map0
 	Rules.tune["map_on"] = mo
 	main.menu_system._refresh_menu()
-	ok("MAPX-09", n_ok and picked and aff_shown, "준비 화면 맵 카드: 맵마다 한 장, 누르면 그 맵, 아래 설명에 친화 카드")
+	ok("MAPX-09", n_ok and picked and aff_shown and hidden_ok, "준비 화면 맵 카드: 평원·소용돌이·회랑 세 장, 누르면 그 맵, 아래 설명에 친화 카드, 십자로·폭풍은 고를 수 없음 %s" % hidden_ok)
 
 
 # ---------- 결과 상세 ----------
@@ -2556,7 +2564,11 @@ func _save_load() -> void:
 		"마이너 버전(x.Y)이 바뀐 저장은 지난 판으로 알아봄 (이어 하지 않고 끝냄), 패치만 바뀐 판은 이어 함")
 	cfg.set_value("run", "map", "nowhere")
 	cfg.save(main.RUN_PATH)
-	ok("SAVE-04", main.persistence_system._run_info().is_empty(), "모르는 맵 등 깨진 저장은 이어하기 버튼을 띄우지 않음")
+	var broken_ok: bool = main.persistence_system._run_info().is_empty()
+	cfg.set_value("run", "map", "storm")  # 고를 수 없게 된 맵(십자로·폭풍)으로 하던 판은 이어 함
+	cfg.save(main.RUN_PATH)
+	var old_ok: bool = main.persistence_system._run_info().get("map", "") == "storm"
+	ok("SAVE-04", broken_ok and old_ok, "모르는 맵 등 깨진 저장은 이어하기 버튼을 띄우지 않음, 고를 수 없게 된 맵의 판은 이어 함 %s" % old_ok)
 	cfg.set_value("run", "map", "plain")
 	cfg.set_value("run", "rules", 5)
 	cfg.save(main.RUN_PATH)
@@ -4484,7 +4496,7 @@ func _board_filters() -> void:
 	main.leaderboard_system._toggle_board()
 	main.leaderboard_system._on_seasons_loaded([{"id": 3, "name": "시즌 3"}, {"id": 2, "name": "시즌 2"}])
 	var ch: Dictionary = main.leaderboard_system.board_chips
-	var counts: bool = ch["map"].get_child_count() == Meta.MAP_IDS.size() and ch["rules"].get_child_count() == Rules.IDS.size() \
+	var counts: bool = ch["map"].get_child_count() == Meta.PICK_MAPS.size() and ch["rules"].get_child_count() == Rules.IDS.size() \
 		and ch["kind"].get_child_count() == 2 and ch["season"].get_child_count() == 2
 	# 소용돌이 칩 한 번 → 바로 그 맵, 쉽게 모드 칩 → 쉽게 기록
 	ch["map"].get_child(Meta.MAP_IDS.find("spiral")).pressed.emit()
@@ -4504,7 +4516,7 @@ func _board_filters() -> void:
 	var closed: bool = not main.records_panel.visible
 	Meta.map_id = keep_map
 	ok("ONLINE-07", counts and picked and week and old and rows and ugc and closed,
-		"리더보드 필터 칩(맵 %d·규칙·기록 3·시즌), 한 번 눌러 고름 %s, 이번 주 탭 %s, 지난 시즌이면 전체만 %s, 표 %s, [신고·차단] %s, 닫기 %s" % [Meta.MAP_IDS.size(), picked, week, old, rows, ugc, closed])
+		"리더보드 필터 칩(맵 %d·규칙·기록 3·시즌), 한 번 눌러 고름 %s, 이번 주 탭 %s, 지난 시즌이면 전체만 %s, 표 %s, [신고·차단] %s, 닫기 %s" % [Meta.PICK_MAPS.size(), picked, week, old, rows, ugc, closed])
 
 
 ## 닉네임 거르기·신고·차단·데이터 지우기 (App Store 1.2·5.1.1(v))

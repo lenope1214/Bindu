@@ -11,7 +11,7 @@ var sound_toggle: CheckButton  # 작은 창의 소리 켜기·끄기
 var fx_low_toggle: CheckButton  # 빠른 효과 메뉴와 설정 창의 장식 줄이기 상태를 맞춘다
 var account_label: Label  # 설정: 계정 상태 한 줄
 var map_label: Label  # 준비 화면 맵 카드 아래 설명 (고른 맵 이름·규칙, 작은 설명은 meta "sub")
-var map_cards: Array[Button] = []  # 준비 화면 맵 카드 (Meta.MAP_IDS 순서, _draw_map_card)
+var map_cards: Array[Button] = []  # 준비 화면 맵 카드 (Meta.PICK_MAPS 순서, _draw_map_card)
 var rules_label: Label
 var skill_label: Label  # 준비 화면 중앙 기술 묶음
 var skin_label: Label
@@ -604,6 +604,8 @@ func _tile_w() -> float:
 func _set_prep(on: bool) -> void:
 	var session: BinduSession = self.session
 	session.prep = on
+	if on and not Meta.map_id in Meta.PICK_MAPS:
+		Meta.map_id = "plain"  # 예전 맵(십자로·폭풍)으로 이어 한 판이 끝난 뒤
 	prep_title.visible = on
 	prep_box.visible = on
 	session.prep_back.visible = on
@@ -751,8 +753,8 @@ func _build_map_cards(box: BoxContainer) -> Label:
 	h.add_theme_constant_override("separation", 8)
 	v.add_child(h)
 	map_cards.clear()
-	var cw := floorf((BinduSession.PREP_W - 16.0 - 8.0 * (Meta.MAP_IDS.size() - 1)) / Meta.MAP_IDS.size())
-	for id in Meta.MAP_IDS:
+	var cw := floorf((BinduSession.PREP_W - 16.0 - 8.0 * (Meta.PICK_MAPS.size() - 1)) / Meta.PICK_MAPS.size())
+	for id in Meta.PICK_MAPS:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(cw, 150 if session.viewport_system._phone() else 138)
 		b.focus_mode = Control.FOCUS_NONE
@@ -969,8 +971,8 @@ func _toggle_flip() -> void:
 
 func _cycle_map(d: int) -> void:
 	var session: BinduSession = self.session
-	var i := Meta.MAP_IDS.find(Meta.map_id)
-	Meta.map_id = Meta.MAP_IDS[(i + d + Meta.MAP_IDS.size()) % Meta.MAP_IDS.size()]
+	var i := maxi(0, Meta.PICK_MAPS.find(Meta.map_id))
+	Meta.map_id = Meta.PICK_MAPS[(i + d + Meta.PICK_MAPS.size()) % Meta.PICK_MAPS.size()]
 	session.sfx.play("place")
 	_refresh_menu()
 	session.progression_system._save_best()
@@ -1130,7 +1132,7 @@ func _toggle_records() -> void:
 		return
 	session.leaderboard_system._records_fit()
 	var lines := PackedStringArray(["[맵별 최고 기록 · %s]   (아무 곳이나 %s)" % [Rules.NAMES[Meta.rules], "누르면 닫기" if session.touch_ui else "클릭: 닫기"]])
-	for id in Meta.MAP_IDS:
+	for id in Meta.PICK_MAPS:
 		var b := Meta.best_of(Meta.key(id))
 		var e := Meta.best_of(Meta.key(id) + Meta.EASY_TAG)  # 쉽게 모드를 쓴 판은 따로
 		lines.append("  %s: 웨이브 %d · 점수 %s%s" % [Meta.map_name(id), b[0], session.num(b[1]), "   (쉽게 모드: 웨이브 %d · 점수 %s)" % [e[0], session.num(e[1])] if e[0] > 0 else ""])

@@ -10,8 +10,10 @@ const MAPS := {
 	"storm": {"name": "폭풍", "desc": "진입 방향이 웨이브마다 전부 바뀐다. 구체가 약하다", "bg": Color(0.1, 0.07, 0.06), "ring": Color(1, 0.7, 0.5, 0.05)},
 	"line": {"name": "회랑", "desc": "가로 길 하나, 한쪽 끝에서 와서 반대쪽 문으로. 구체가 많고 빠르다", "bg": Color(0.07, 0.07, 0.1), "ring": Color(0.75, 0.8, 1, 0.07)},
 }
-const MAP_IDS := ["plain", "spiral", "cross", "storm", "line"]
-const TRIAL_MAPS := ["line"]  # 새 맵은 사람 시험판·통계를 볼 때까지 "(시험)" (docs/rule-history.md). 업적 "모든 맵"에서도 뺀다
+const MAP_IDS := ["plain", "spiral", "cross", "storm", "line"]  # 알아보는 맵 전부 (예전 저장·이어하기·기록·서버)
+## 준비 화면에서 고를 수 있는 맵 (2026-12-13 셋으로 줄임). 십자로·폭풍은 고를 수 없지만 하던 판 이어하기·예전 기록은 그대로
+const PICK_MAPS := ["plain", "spiral", "line"]
+const TRIAL_MAPS := []  # 새 맵은 사람 시험판·통계를 볼 때까지 "(시험)" (docs/rule-history.md). 업적 "모든 맵"에서도 뺀다
 
 ## 오브젝트 몸체 모양. need: 해금 조건(업적 id), 없으면 처음부터
 const TOWER_SKINS := {
@@ -242,7 +244,7 @@ static func load_into(cfg: ConfigFile) -> void:
 
 ## 고를 수 없는 값(없는 맵·규칙·모드, 해금 안 된 모양)은 기본값으로. 불러올 때와 다른 기기 진행을 합친 뒤.
 static func fix() -> void:
-	if not map_id in MAP_IDS:
+	if not map_id in PICK_MAPS:
 		map_id = "plain"
 	if not rules in Rules.IDS:
 		rules = 1

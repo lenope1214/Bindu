@@ -96,7 +96,7 @@ func _mp_begin(msg: Dictionary) -> void:
 	if session.mp_mode == "coop": gifts().start_round(msg)
 	session.mp.save_rejoin(session.mp_mode == "coop" and not session.mp.is_host())  # 협동 참가자만 다시 들어올 수 있다
 	var m := str(msg.get("map", "plain"))
-	Meta.map_id = m if m in Meta.MAP_IDS else "plain"
+	Meta.map_id = m if m in Meta.PICK_MAPS else "plain"
 	Meta.line_flip = msg.get("flip", false) == true
 	var r := int(msg.get("rules", 1))
 	Meta.rules = r if r in Rules.IDS else 1

@@ -205,9 +205,9 @@ static func got(cat: String) -> int:
 	return cat_keys(cat).filter(func(k): return picks(k) > 0).size()
 
 
-## 모든 맵(시험 맵 제외) 중 조건을 넘긴 맵 수.
+## 고를 수 있는 모든 맵(시험 맵 제외) 중 조건을 넘긴 맵 수.
 static func _maps(f: Callable) -> int:
-	return Meta.MAP_IDS.filter(func(id): return not id in Meta.TRIAL_MAPS and f.call(id)).size()
+	return Meta.PICK_MAPS.filter(func(id): return not id in Meta.TRIAL_MAPS and f.call(id)).size()
 
 
 static func _map_count() -> int:

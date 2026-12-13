@@ -59,7 +59,7 @@ func _sim_step(delta: float) -> void:
 		session.progression_system._ach_check()
 		if session.wave >= 5 and session.mp_mode == "" and not TutPlay.on:
 			Meta.map_best[Meta.run_key()] = [maxi(Meta.best_of(Meta.run_key())[0], session.wave), maxi(Meta.best_of(Meta.run_key())[1], session.score)]
-			if Meta.MAP_IDS.all(func(id): return id in Meta.TRIAL_MAPS or Meta.best_of(Meta.key(id))[0] >= 5):
+			if Meta.PICK_MAPS.all(func(id): return id in Meta.TRIAL_MAPS or Meta.best_of(Meta.key(id))[0] >= 5):
 				session.progression_system._achieve("allmaps")
 		var bonus := int(session.wave * 20 * Modes.mul())
 		session.score += bonus
