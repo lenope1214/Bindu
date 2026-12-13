@@ -27,6 +27,8 @@ var prep_box: VBoxContainer  # [일반 판]을 누르면: 맵·규칙·모드 + 
 var prep_title: Label
 var modes_label: Label  # 준비 화면 모드 줄 가운데 글
 var normal_info: Label  # 일반 판 타일의 맵·최고 기록 줄
+var intro_label: Label  # 시작 화면 소개 두 줄 (처음 3판만, _refresh_menu)
+var records_view: RecordsView  # 기록 창 그림판 (records_panel 안, 리더보드를 열면 숨김)
 func _build_menu(root: Control) -> void:
 	var session: BinduSession = self.session
 	session.title_label = Control.new()
@@ -57,6 +59,7 @@ func _build_menu(root: Control) -> void:
 	desc.text = "밖에서 몰려오는 구체를 막아 중앙 점을 지키세요\n공격방식·속성·강화·연계를 조합해 오브젝트를 키우세요"
 	desc.visible = not session.viewport_system._phone()  # 폰: 줄을 줄여야 시작 화면을 덜 줄여서 버튼이 손가락 크기로 남는다
 	box.add_child(desc)
+	intro_label = desc
 	# [일반 판]을 누르면 나오는 준비 화면 (맵·오는 쪽·규칙·모드 + 시작)
 	prep_title = Label.new()
 	prep_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -279,6 +282,8 @@ func _build_menu(root: Control) -> void:
 	session.records_panel.add_theme_stylebox_override("normal", rsb)
 	session.records_panel.visible = false
 	root.add_child(session.records_panel)
+	records_view = RecordsView.new(session)
+	session.records_panel.add_child(records_view)
 	session.leaderboard_system._build_board()
 	session.board_ugc_panel = PanelContainer.new()
 	var usb: StyleBoxFlat = rsb.duplicate()
@@ -931,8 +936,11 @@ func _refresh_menu() -> void:
 	# 폰: 맵 설명 줄은 뺀다 (도움말·도감에 있고, 줄이 많으면 시작 화면 전체가 줄어 버튼이 작아진다)
 	# 맵 카드 아래: 고른 맵 이름·규칙, 작은 설명에 맵 설명·친화 카드·최고 기록 (폰은 맵 설명 줄만 뺌)
 	var mr := MapRule.rule_text() + " (시험)" if MapRule.on() else ""
-	_prep_set(map_label, session.ui_layout_system._kh("%s%s" % [Meta.map_name(), "" if session.touch_ui else "  (←/→)"]), "%s%s최고 기록%s · 웨이브 %d · 점수 %s" % ["" if session.viewport_system._phone() else m["desc"].replace("\n", " ") + "\n", "%s\n친화 카드 (자주 나옴·피해 +%d%%): %s\n" % [mr, roundi(Rules.t("map_aff_dmg") * 100), MapRule.aff_text()] if MapRule.on() else "", " (쉽게 모드)" if Modes.easy() else "", best[0], session.num(best[1])])
+	_prep_set(map_label, session.ui_layout_system._kh("%s%s" % [Meta.map_name(), "" if session.touch_ui else "  (←/→)"]), "%s%s최고 기록%s · 웨이브 %d · 점수 %s" % ["" if session.viewport_system._phone() else m["desc"].replace("\n", " ") + "\n", "%s\n" % mr if MapRule.on() else "", " (쉽게 모드)" if Modes.easy() else "", best[0], session.num(best[1])])
 	for mc in map_cards:
+		# 친화 카드 글 줄은 맵 카드 아래 그림(속성)으로 보이니 말풍선으로 옮김 (2026-12-13 글→그림)
+		var mid: String = mc.get_meta("map")
+		mc.tooltip_text = "%s · %s\n친화 카드 (자주 나옴·피해 +%d%%): %s" % [Meta.MAPS[mid]["name"], MapRule.rule_text(mid), roundi(Rules.t("map_aff_dmg") * 100), MapRule.aff_text(mid)] if MapRule.on() else Meta.MAPS[mid]["name"]
 		mc.queue_redraw()
 	session.flip_label.get_meta("row").visible = Meta.map_id == "line"
 	_prep_set(session.flip_label, session.ui_layout_system._kh("%s  (F)" % ("왼쪽 → 문은 오른쪽 끝" if Meta.line_flip else "오른쪽 → 문은 왼쪽 끝")), "")
@@ -943,7 +951,9 @@ func _refresh_menu() -> void:
 	session.modes_btn.visible = Meta.games > 0  # 모드도
 	var sk := Skill.set_ids(Meta.skill_set)
 	_prep_set(skill_label, Skill.combo_name(Meta.skill_set) + ("  (눌러서 바꾸기)" if session.touch_ui else ""),
-		"" if session.viewport_system._phone() else "웨이브 중 %s · %s" % ["%s: %s" % [Skill.NAMES[sk[0]], Skill.desc(sk[0])], "%s: %s" % [Skill.NAMES[sk[1]], Skill.desc(sk[1])]])
+		"" if session.viewport_system._phone() else "%s %s · %s %s" % [Skill.NAMES[sk[0]], Skill.short(sk[0]), Skill.NAMES[sk[1]], Skill.short(sk[1])])
+	# 긴 설명(초·배율)은 줄 말풍선으로: 준비 화면 설명이 세 줄씩 쌓이던 것 (2026-12-13 글→그림)
+	skill_label.get_meta("row").tooltip_text = "웨이브 중 쓰는 기술\n%s: %s\n%s: %s" % [Skill.NAMES[sk[0]], Skill.desc(sk[0]), Skill.NAMES[sk[1]], Skill.desc(sk[1])]
 	skill_label.get_meta("row").visible = Rules.t("skill_on") > 0.0
 	_prep_set(modes_label, "없음" if Modes.on.is_empty() else Modes.names(), "판을 어렵게·쉽게 바꾸는 규칙 · 점수 배율이 붙어요" if Modes.on.is_empty() else "점수 x%.2f" % Modes.mul())
 	if session.modes_panel.visible:
@@ -954,7 +964,9 @@ func _refresh_menu() -> void:
 	core_label.text = "중앙 모양: " + cs["name"]
 	session.best_wave = best[0]
 	session.best_score = best[1]
-	normal_info.text = "맵·규칙·모드를 골라 한 판\n%s · %s\n최고 웨이브 %d" % [Meta.map_name(), Rules.NAMES[Meta.rules], best[0]]
+	# 소개 글은 처음 3판만 (안내 글과 같은 기준). 판을 해 본 뒤엔 맵·규칙과 최고 기록만
+	intro_label.visible = not session.viewport_system._phone() and Meta.games < 3
+	normal_info.text = ("맵·규칙·모드를 골라 한 판\n" if Meta.games < 3 else "") + "%s · %s\n최고 웨이브 %d" % [Meta.map_name(), Rules.NAMES[Meta.rules], best[0]]
 
 
 ## 회랑 맵: 구체가 오는 쪽(좌우)을 바꾼다. 기록은 나누지 않는다 (좌우만 바뀐 같은 판).
@@ -1131,51 +1143,23 @@ func _toggle_records() -> void:
 	if not session.records_panel.visible:
 		return
 	session.leaderboard_system._records_fit()
-	var lines := PackedStringArray(["[맵별 최고 기록 · %s]   (아무 곳이나 %s)" % [Rules.NAMES[Meta.rules], "누르면 닫기" if session.touch_ui else "클릭: 닫기"]])
+	# 글 열두 줄 대신 그림판 (2026-12-13 글→그림): 맵 카드·규칙 막대·업적 등급 막대·조합 색 점. 같은 내용은 읽기용 이름으로
+	session.records_panel.text = ""
+	records_view.visible = true
+	records_view.queue_redraw()
+	session.records_panel.accessibility_name = records_text()
+
+
+## 기록 창 내용을 글로 (읽기 도구·점검용).
+func records_text() -> String:
+	var lines := PackedStringArray(["맵별 최고 기록 · %s" % Rules.NAMES[Meta.rules]])
 	for id in Meta.PICK_MAPS:
 		var b := Meta.best_of(Meta.key(id))
-		var e := Meta.best_of(Meta.key(id) + Meta.EASY_TAG)  # 쉽게 모드를 쓴 판은 따로
-		lines.append("  %s: 웨이브 %d · 점수 %s%s" % [Meta.map_name(id), b[0], session.num(b[1]), "   (쉽게 모드: 웨이브 %d · 점수 %s)" % [e[0], session.num(e[1])] if e[0] > 0 else ""])
-	# 규칙 버전끼리 비교하기 쉽게: 지금 맵의 버전별 최고 웨이브
-	var vers := PackedStringArray()
-	for r in Rules.IDS:
-		vers.append("%s: %d" % [Rules.NAMES[r], Meta.best_of(Meta.key(Meta.map_id, r))[0]])
-	lines.append("  %s 규칙별 최고 웨이브  %s" % [Meta.map_name(Meta.map_id), " · ".join(vers)])
-	# 2026-10-30 이전 규칙(버전 1~5)의 기록은 따로 보관해 보여 준다
-	var olds := PackedStringArray()
-	for r in Rules.OLD_IDS:
-		var w: int = Meta.best_of(Meta.key(Meta.map_id, r, true))[0]
-		if w > 0:
-			olds.append("버전 %d: %d" % [r, w])
-	if not olds.is_empty():
-		lines.append("  이전 규칙 최고 웨이브  %s" % " · ".join(olds))
-	lines.append("  총 처치 %s · 플레이 %d판" % [session.num(Meta.total_kills), Meta.games])
-	lines.append("")
-	# 업적은 도감 업적 탭에 진행 막대와 함께 (55개라 여기에 다 쓰면 창이 넘친다). 등급마다 수만
-	var tiers := PackedStringArray()
-	for tid in Ach.TIER_IDS:
-		var of_t := Ach.LIST.filter(func(a): return a["tier"] == tid)
-		tiers.append("%s %d/%d" % [Ach.TIERS[tid]["name"], of_t.filter(func(a): return Meta.achieved.has(a["id"])).size(), of_t.size()])
-	lines.append("[업적] %d / %d   %s   (도감%s 업적 탭)" % [Meta.achieved.size(), Ach.LIST.size(), " · ".join(tiers), "" if session.touch_ui else "(K)"])
-	if Meta.title != "":
-		lines.append("  칭호: " + Meta.ACHIEVEMENTS[Meta.title]["name"])
-	lines.append("")
-	lines.append("[조합 도감] %d / %d   (모든 조합은 도감%s 조합 탭)" % [Meta.codex.size(), Elem.REACTIONS.size(), "" if session.touch_ui else "(K)"])
-	# 찾은 반응만 이어 쓴다. 모르는 칸마다 ???를 쓰면 반응이 91개라 창이 화면 높이만큼 길어져 글자가 읽을 수 없게 작아졌다
-	var found := PackedStringArray()
-	for r in Elem.REACTIONS:
-		if Meta.codex.has(r["id"]):
-			found.append("%s(%s+%s)" % [r["name"], Elem.NAMES[r["a"]], Elem.NAMES[r["b"]]])
-	if not found.is_empty():
-		# 많이 찾아도 4줄까지 (다 찾으면 16줄이 넘어 창 전체가 읽을 수 없게 작아졌다). 나머지는 도감에서
-		var k := found.size()
-		var wl := session.onboarding_system._wrap_words(", ".join(found), 600.0, 15).split("\n")
-		while wl.size() > 4 and k > 1:
-			k -= 1
-			wl = session.onboarding_system._wrap_words(", ".join(found.slice(0, k)) + " 외 %d개" % (found.size() - k), 600.0, 15).split("\n")
-		for l in wl:
-			lines.append("  " + l)
-	session.records_panel.text = session.patchlog_system._kr_keep("\n".join(lines))
+		lines.append("%s: 웨이브 %d · 점수 %s" % [Meta.map_name(id), b[0], session.num(b[1])])
+	lines.append("총 처치 %s · 플레이 %d판" % [session.num(Meta.total_kills), Meta.games])
+	lines.append("업적 %d / %d" % [Meta.achieved.size(), Ach.LIST.size()])
+	lines.append("조합 도감 %d / %d" % [Meta.codex.size(), Elem.REACTIONS.size()])
+	return "\n".join(lines)
 
 
 ## 전장 빠른 메뉴: 장식 생략과 공격 진하기를 독립적으로 고른다.
@@ -1283,6 +1267,7 @@ func _build_modes(root: Control, sb: StyleBox) -> void:
 			b.add_theme_color_override("font_pressed_color", Color(1, 0.88, 0.45))
 			b.add_theme_color_override("font_hover_pressed_color", Color(1, 0.88, 0.45))
 			b.pressed.connect(func(): _toggle_mode(id))
+			b.draw.connect(_draw_mode_btn.bind(b, id))
 			g.add_child(b)
 			modes_btns[id] = b
 	var row := HBoxContainer.new()
@@ -1297,6 +1282,39 @@ func _build_modes(root: Control, sb: StyleBox) -> void:
 		b.pressed.connect(spec[1])
 		row.add_child(b)
 	session.hud_system._phone_scroll(session.modes_panel)
+
+
+const MODE_ICONS := {"rush": "fast", "swarm": "crowd", "steel": "tank", "glass": "core", "narrow": "reroll", "early": "resist", "angry": "boss", "seal": "lock",
+	"stroll": "fast", "fort": "core", "three": "cards", "soft": "tank", "ease": "reroll"}
+
+
+## 모드 버튼 한 칸: 왼쪽 켬 고리·그림, 이름, 오른쪽 점수 배율 알약(어렵게 주황·쉽게 파랑), 아래 작은 설명.
+func _draw_mode_btn(b: Button, id: String) -> void:
+	var d: Dictionary = Modes.LIST[id]
+	var on := Modes.has(id)
+	var hard: bool = d["hard"]
+	var tone := Color(1, 0.62, 0.45) if hard else Color(0.55, 0.82, 1.0)
+	var fs := Meta.fs(15)
+	var cy := 8.0 + fs * 0.6
+	var ic := Vector2(22.0, cy + 2.0)
+	b.draw_circle(ic, 14.0, Color(tone, 0.3 if on else 0.1))
+	b.draw_arc(ic, 14.0, 0, TAU, 24, Color(1, 0.88, 0.45) if on else Color(tone, 0.4), 2.0 if on else 1.0)
+	Icons.draw(b, MODE_ICONS.get(id, "perk"), ic, 7.0, Color(1, 0.88, 0.45) if on else tone)
+	if id == "narrow":
+		b.draw_line(ic + Vector2(-9, 9), ic + Vector2(9, -9), Color(1, 0.4, 0.4), 2.0)  # 새로고침 없음
+	b.draw_string(session.ui_font, Vector2(44.0, cy + fs * 0.36), d["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.88, 0.45) if on else Color.WHITE)
+	var pt: String = Modes.pct(Modes.score_of(id))
+	var pw := session.ui_font.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(13)).x + 16.0
+	var pr := Rect2(b.size.x - pw - 8.0, cy - 10.0, pw, 20.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(tone, 0.22)
+	sb.border_color = Color(tone, 0.6)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	b.draw_style_box(sb, pr)
+	Icons.draw(b, "score", pr.position + Vector2(-9.0, 10.0), 5.5, Color(tone, 0.8))
+	b.draw_string(session.ui_font, pr.position + Vector2(8.0, 10.0 + Meta.fs(13) * 0.36), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(13), tone)
+	b.draw_multiline_string(session.ui_font, Vector2(44.0, cy + fs * 0.5 + Meta.fs(12) + 4.0), session.patchlog_system._kr_keep(d["desc"]), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 52.0, Meta.fs(12), 2, Color(1, 1, 1, 0.55))
 
 
 func _toggle_modes() -> void:
@@ -1389,7 +1407,14 @@ func _refresh_modes() -> void:
 		var b: Button = modes_btns[id]
 		var d: Dictionary = Modes.LIST[id]
 		b.set_pressed_no_signal(Modes.has(id))
-		b.text = "%s %s  %s\n   %s" % ["●" if Modes.has(id) else "○", d["name"], Modes.pct(Modes.score_of(id)), d["desc"]]
+		# 글 두 줄(●/○ 이름 배율 / 설명) 대신 그림·켬 표시·배율 알약을 그린다 (2026-12-13 글→그림). 설명은 작은 글로 남김
+		b.text = ""
+		b.tooltip_text = "%s %s\n%s" % [d["name"], Modes.pct(Modes.score_of(id)), d["desc"]]
+		b.accessibility_name = b.tooltip_text
+		var avail := b.custom_minimum_size.x - 60.0
+		var lines := 1 if session.ui_font.get_string_size(d["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12)).x <= avail else 2
+		b.custom_minimum_size.y = 34.0 + Meta.fs(15) * 0.4 + lines * (Meta.fs(12) + 4.0)
+		b.queue_redraw()
 	var head := "점수 x%.2f (%s)" % [Modes.mul(), Modes.pct(Modes.mul())] if not Modes.on.is_empty() else "고른 모드 없음"
 	if Modes.easy():
 		head += " · 쉽게 모드: 쉽게 모드 리더보드, 최고 기록 따로"

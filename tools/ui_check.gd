@@ -131,7 +131,7 @@ static func check(main, tag: String, extra: Array = []) -> int:
 	for i in items.size():
 		var a = items[i]
 		var ra: Rect2 = a[1].grow(-1.0)
-		if not vp.encloses(a[1].grow(-2.0)):
+		if not vp.encloses(a[1].grow(-2.0).abs()):
 			print("UI OFFSCREEN %s %s %s" % [tag, a[0], _rs(a[1])])
 			bad += 1
 		for j in range(i + 1, items.size()):

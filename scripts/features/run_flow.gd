@@ -315,6 +315,84 @@ func deferred_choices_text() -> String:
 	return "특성 %d · 카드 %d · 새로고침 %d" % [perks, cards, session.rerolls_left + session.bank_rerolls]
 
 
+## 보류 수 [특성, 카드, 새로고침].
+func skip_counts() -> Array:
+	var cards := maxi(session.picks_left, session.bank_picks.size())
+	var perks := session.bank_perks + (1 if session.perk_mode and not session.fork_pick else 0)
+	return [perks, cards, session.rerolls_left + session.bank_rerolls]
+
+
+## 넘기는 중 표시 오른쪽 멈춤 단추 글.
+func skip_stop_text() -> String:
+	if session.skip_stop:
+		return "멈춤 예약됨"
+	return "멈추고 선택" if session.phase == BinduSession.Phase.READY else "웨이브 뒤 멈춤"
+
+
+## 넘기는 중 표시 폭: 그림·숫자·멈춤 단추가 들어갈 만큼만 (글자 크기를 따라).
+func _skip_badge_w(st: Array) -> float:
+	var k := session.skip_badge.custom_minimum_size.y / 40.0
+	var w: float = 34.0 * k + (st[1] * 13.0 * k if st[1] <= 10 else session.ui_font.get_string_size("%d/%d" % [st[0], st[1]], HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15)).x) + 10.0 * k
+	for n in st[2]:
+		w += 27.0 * k + session.ui_font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15)).x
+	w += session.ui_font.get_string_size(skip_stop_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(14)).x + 40.0 * k + 8.0 * k
+	return ceilf(w)
+
+
+## 넘기는 중 표시: 진행 점(지난 웨이브 채움·지금 웨이브 밝게) · 특성/카드/새로고침 그림 칩 · 멈춤 단추.
+func _draw_skip_badge() -> void:
+	var session: BinduSession = self.session
+	var b := session.skip_badge
+	if not b.has_meta("st"):
+		return
+	var st: Array = b.get_meta("st")
+	var done: int = st[0]
+	var total: int = st[1]
+	var cnt: Array = st[2]
+	var k := b.size.y / 40.0
+	var cy := b.size.y / 2.0
+	var x := 14.0 * k
+	var blue := Color(0.55, 0.8, 1.0)
+	Glyph.ui(b, "skip", Vector2(x + 6.0 * k, cy), 7.0 * k, blue)
+	x += 20.0 * k
+	if total <= 10:
+		for i in total:
+			var c := Vector2(x + 5.0 * k, cy)
+			if i < done - 1:
+				b.draw_circle(c, 4.0 * k, Color(blue, 0.75))
+			elif i == done - 1:
+				b.draw_circle(c, 5.5 * k, blue)
+			else:
+				b.draw_arc(c, 4.0 * k, 0, TAU, 12, Color(1, 1, 1, 0.35), 1.5)
+			x += 13.0 * k
+	else:
+		var t := "%d/%d" % [done, total]
+		b.draw_string(session.ui_font, Vector2(x, cy + Meta.fs(15) * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15), blue)
+		x += session.ui_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15)).x
+	x += 10.0 * k
+	var icons := [["perk", Color(1, 0.85, 0.4)], ["cards", Color(0.75, 0.9, 1)], ["reroll", Color(0.75, 0.9, 1)]]
+	for i in 3:
+		var n: int = cnt[i]
+		var a := 1.0 if n > 0 else 0.35
+		Icons.draw(b, icons[i][0], Vector2(x + 7.0 * k, cy), 6.5 * k, Color(icons[i][1], a))
+		b.draw_string(session.ui_font, Vector2(x + 17.0 * k, cy + Meta.fs(15) * 0.36), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15), Color(1, 1, 1, a))
+		x += 17.0 * k + session.ui_font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15)).x + 10.0 * k
+	# 오른쪽: 멈춤 단추 (예약되면 주황)
+	var stop := skip_stop_text()
+	var fs := Meta.fs(14)
+	var tw := session.ui_font.get_string_size(stop, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var orange := Color(1, 0.7, 0.35)
+	var r := Rect2(b.size.x - tw - 40.0 * k, 5.0 * k, tw + 32.0 * k, b.size.y - 10.0 * k)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(orange, 0.25) if st[3] else Color(1, 1, 1, 0.07)
+	sb.border_color = Color(orange, 0.8) if st[3] else Color(1, 1, 1, 0.2)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	b.draw_style_box(sb, r)
+	Icons.draw(b, "stop", Vector2(r.position.x + 12.0 * k, cy), 5.0 * k, orange if st[3] else Color(1, 1, 1, 0.8))
+	b.draw_string(session.ui_font, Vector2(r.position.x + 22.0 * k, cy + fs * 0.36), stop, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, orange if st[3] else Color(1, 1, 1, 0.85))
+
+
 ## 넘기기 버튼·넘기는 중 표시 (매 프레임).
 func _update_skip_ui() -> void:
 	var session: BinduSession = self.session
@@ -336,13 +414,15 @@ func _update_skip_ui() -> void:
 	session.skip_badge.visible = session.skip_left > 0 and session.phase in [BinduSession.Phase.WAVE, BinduSession.Phase.READY] and not session.title_label.visible
 	if session.skip_badge.visible:
 		var done := session.skip_total - session.skip_left + 1
-		var count := deferred_choices_text()
-		if session.skip_stop:
-			session.skip_badge.text = "이번 웨이브 뒤 멈춤 · " + count
-		elif session.phase == BinduSession.Phase.READY:
-			session.skip_badge.text = "연속 전투 %d/%d · %s\n지금 멈추고 선택" % [done, session.skip_total, count]
-		else:
-			session.skip_badge.text = "연속 전투 %d/%d · %s\n이번 웨이브 뒤 멈추기" % [done, session.skip_total, count]
+		var st := [done, session.skip_total, skip_counts(), session.skip_stop, session.phase == BinduSession.Phase.READY]
+		if not session.skip_badge.has_meta("st") or session.skip_badge.get_meta("st") != st:
+			session.skip_badge.set_meta("st", st)
+			session.skip_badge.text = ""
+			session.skip_badge.accessibility_name = "연속 전투 %d/%d · %s · %s" % [done, session.skip_total, deferred_choices_text(), skip_stop_text()]
+			var bw := _skip_badge_w(st)
+			session.skip_badge.custom_minimum_size.x = bw
+			session.skip_badge.size.x = bw
+			session.skip_badge.queue_redraw()
 		session.skip_badge.tooltip_text = "보류: %s\n%s\n즉시 정지: 일시정지 버튼" % [deferred_choices_text(), "누르면 연속 진행을 계속해요" if session.skip_stop else "전투 중에는 이번 웨이브 뒤에 멈춥니다"]
 
 
@@ -560,21 +640,25 @@ func _game_over() -> void:
 		total += t.run_dealt + t.dealt
 		if top == null or t.run_dealt + t.dealt > top.run_dealt + top.dealt:
 			top = t
+	# 최다 피해·피해 출처는 글 두 줄 대신 그림으로 (2026-12-13 글→그림): 왕관 + 오브젝트 그림 + 몫 막대, 출처는 색 띠
+	var mvp_d := {}
 	if top and total > 0.0 and session.towers.get_child_count() > 1:
-		mvp = "\n최다 피해: %s (%d%%)" % [top.title(), roundi((top.run_dealt + top.dealt) / total * 100.0)]
+		var els := []
+		for e in top.order:
+			els.append([e, top.lv(e)])
+		mvp_d = {"pat": top.pattern, "plv": top.plv, "els": els, "pct": (top.run_dealt + top.dealt) / total, "title": top.title()}
 	var rs := session.hud_system._run_src()
+	var src_d := []
 	if total > 0.0 and not rs.is_empty():
-		var tops := PackedStringArray()
-		for key in session.hud_system._src_top(rs, 3):
-			tops.append("%s %d%%" % [session.src_name(key), roundi(rs[key] / total * 100.0)])
-		mvp += "\n피해 출처: " + ", ".join(tops)
+		for key in session.hud_system._src_top(rs, 4):
+			src_d.append([key, rs[key] / total])
 	var md := "" if Modes.on.is_empty() else "\n모드: %s · 점수 x%.2f%s" % [Modes.names(), Modes.mul(), "\n쉽게 모드: 최고 기록 따로, 쉽게 모드 리더보드에 올라감" if Modes.easy() else ""]
 	if session.mp_mode != "":
 		record = ""
 		md = "\n" + session.mp_rank if session.mp_rank != "" else ""
 	var head: String = ("협동 끝" if session.mp_mode == "coop" else "탈락") if session.mp_mode != "" else "판 끝냄" if session.ended else "게임 오버"
 	over_data = {"head": head, "sub": "%s · %s" % [Meta.map_name(Meta.map_id), Rules.NAMES[Meta.rules]], "wave": session.wave, "score": session.score, "record": record != "", "best_wave": session.best_wave if session.mp_mode == "" else -1,
-		"kills": session.kills, "combo": session.best_combo, "towers": session.towers.get_child_count(), "ach": session.new_achievements.duplicate()}
+		"kills": session.kills, "combo": session.best_combo, "towers": session.towers.get_child_count(), "ach": session.new_achievements.duplicate(), "mvp": mvp_d, "src": src_d}
 	# 아래 글은 그림으로 못 줄인 것만 (모드·순위·최다 피해·피해 출처, 온라인 순위는 나중에 붙음)
 	session.over_label.text = session.patchlog_system._kr_keep((md + mvp).strip_edges())
 	session.over_card.visible = true
@@ -586,6 +670,120 @@ func _game_over() -> void:
 	session.choice_box.visible = false
 	session.hint.text = ""
 	session.hint.visible = false  # 카드 줄이 꺼진 뒤라 빈 안내 상자가 결과 아래에 남았다
+	# 남은 큰 글(동전·업적 등)이 결과 카드 웨이브·점수 칩 위에 겹치던 것
+	session.banner_queue.clear()
+	session.banner_t = 0.0
+	session.banner.text = ""
+
+
+## 결과 카드의 최다 피해·피해 출처 그림 칸 높이.
+func _over_dmg_h(d: Dictionary) -> float:
+	var h := 0.0
+	if not d.get("mvp", {}).is_empty():
+		h += 34.0
+	if not d.get("src", []).is_empty():
+		h += 26.0 + Meta.fs(13) + 8.0
+	return h
+
+
+## 피해 출처 키 → 띠 색.
+static func src_color(key: String, i: int) -> Color:
+	var p := key.split(":")
+	if p.size() == 2 and p[0] in ["elem", "trait", "share"]:
+		var j := Patch.ELEM_KEYS.find(p[1])
+		if j >= 0:
+			return Elem.COLORS[Elem.ALL[j]]
+	return [Color(0.62, 0.72, 0.95), Color(0.85, 0.7, 1.0), Color(0.6, 0.9, 0.85), Color(0.95, 0.75, 0.55)][i % 4]
+
+
+## 피해 출처 키 → 작은 그림 (속성·공격방식·카드 종류, 모르면 색 점).
+static func src_glyph(ci: CanvasItem, key: String, c: Vector2, s: float, col: Color) -> void:
+	var p := key.split(":")
+	if p.size() == 2:
+		match p[0]:
+			"elem", "trait", "share":
+				var j := Patch.ELEM_KEYS.find(p[1])
+				if j >= 0:
+					Glyph.elem(ci, Elem.ALL[j], c, s)
+					return
+			"pat":
+				if Pat.PATTERNS.has(p[1]):
+					Glyph.pat(ci, p[1], c, s, col)
+					return
+			"mod", "link", "trig", "rx":
+				Glyph.kind(ci, p[0], c, s, col)
+				return
+			"etc":
+				if p[1] == "crowd":
+					Icons.draw(ci, "crowd", c, s, col)
+					return
+	ci.draw_circle(c, s * 0.6, col)
+
+
+## 결과 카드: 왕관 + 최다 피해 오브젝트 그림(공격방식·속성 레벨) + 몫 막대, 그 아래 피해 출처 색 띠와 그림 범례.
+func _draw_over_dmg(c: Control, d: Dictionary, y: float, W: float) -> void:
+	var session: BinduSession = self.session
+	var mvp: Dictionary = d.get("mvp", {})
+	if not mvp.is_empty():
+		var gold := Color(1, 0.85, 0.4)
+		var cy := y + 13.0
+		# 한 줄 가운데 정렬: 왕관·그림 묶음 + 몫 막대 160 + 퍼센트
+		var gw := 38.0 + (8.0 if mvp["plv"] > 1 else 0.0) + 4.0
+		for el in mvp["els"]:
+			gw += 19.0 + (6.0 * str(el[1]).length() + 2.0 if el[1] > 1 else 0.0)
+		var x := -(gw + 12.0 + 160.0 + 44.0) / 2.0
+		Icons.draw(c, "boss", Vector2(x, cy), 8.0, gold)
+		x += 18.0
+		Glyph.pat(c, mvp["pat"], Vector2(x + 8.0, cy), 8.0, Color.WHITE)
+		x += 20.0
+		if mvp["plv"] > 1:
+			c.draw_string(session.ui_font, Vector2(x - 2.0, cy + 4.0), str(mvp["plv"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.6))
+			x += 8.0
+		x += 4.0
+		for el in mvp["els"]:
+			Glyph.elem(c, el[0], Vector2(x + 8.0, cy), 8.0)
+			x += 19.0
+			if el[1] > 1:
+				c.draw_string(session.ui_font, Vector2(x - 2.0, cy + 4.0), str(el[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.6))
+				x += 6.0 * str(el[1]).length() + 2.0
+		# 몫 막대 + 퍼센트
+		var bx := x + 12.0
+		var bw := 160.0
+		c.draw_rect(Rect2(bx, cy - 4.0, bw, 8.0), Color(1, 1, 1, 0.1))
+		c.draw_rect(Rect2(bx, cy - 4.0, bw * clampf(mvp["pct"], 0.0, 1.0), 8.0), gold)
+		c.draw_string(session.ui_font, Vector2(bx + bw + 6.0, cy + 6.0), "%d%%" % roundi(mvp["pct"] * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(15), gold)
+		y += 34.0
+	var src: Array = d.get("src", [])
+	if src.is_empty():
+		return
+	# 출처 띠: 상위 출처를 몫만큼, 나머지는 회색
+	var bw2 := W * 0.72
+	var x0 := -bw2 / 2.0
+	var sum := 0.0
+	for i in src.size():
+		var w: float = bw2 * clampf(src[i][1], 0.0, 1.0)
+		c.draw_rect(Rect2(x0 + sum, y + 2.0, maxf(w - 2.0, 1.0), 12.0), src_color(src[i][0], i))
+		sum += w
+	if sum < bw2:
+		c.draw_rect(Rect2(x0 + sum, y + 2.0, bw2 - sum, 12.0), Color(1, 1, 1, 0.12))
+	# 범례: 그림 + 이름 + 퍼센트, 가운데 정렬
+	var fs := Meta.fs(13)
+	var items := []
+	var tot_w := 0.0
+	for i in src.size():
+		var t := "%s %d%%" % [session.src_name(src[i][0]), roundi(src[i][1] * 100.0)]
+		var iw := 18.0 + session.ui_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 14.0
+		if tot_w + iw > W + 10.0 and i > 0:
+			break  # 범례가 넘치면 뒤 출처는 띠 색으로만
+		items.append([t, iw])
+		tot_w += iw
+	var lx := -tot_w / 2.0
+	var ly := y + 26.0 + fs * 0.5
+	for i in items.size():
+		var col := src_color(src[i][0], i)
+		src_glyph(c, src[i][0], Vector2(lx + 7.0, ly - fs * 0.35), 6.5, col)
+		c.draw_string(session.ui_font, Vector2(lx + 18.0, ly), items[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.75))
+		lx += items[i][1]
 
 
 ## 결과 상세를 열 수 있는지: 혼자·멀티 모두, 내 오브젝트가 하나라도 있으면 (연습 판 제외).
@@ -625,7 +823,7 @@ func _draw_over_card() -> void:
 			ach_w.append(0.0)
 		ach_rows[-1].append([a, aw])
 		ach_w[-1] += aw + 6.0
-	var bh := 84.0 + 96.0 + 50.0 + (Meta.fs(11) - 11) + ach_rows.size() * 30.0 + 34.0 + (Meta.fs(13) - 13)
+	var bh := 84.0 + 96.0 + 50.0 + (Meta.fs(11) - 11) + ach_rows.size() * 30.0 + 34.0 + (Meta.fs(13) - 13) + _over_dmg_h(d)
 	# 아래 남은 글(over_label: 모드·최다 피해·피해 출처)까지 바탕에 넣는다: 예전엔 바탕 밖 전장 위에 떠 읽기 어려웠다
 	var lab_h := 0.0
 	if session.over_label.text != "" and session.over_label.get_line_count() > 0:
@@ -686,6 +884,8 @@ func _draw_over_card() -> void:
 			c.draw_string(session.ui_font, r.position + Vector2(26, 17), it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 			x += it[1] + 6.0
 	y += ach_rows.size() * 30.0
+	_draw_over_dmg(c, d, y + 4.0, W)
+	y += _over_dmg_h(d)
 	# 남은 글(over_label)은 배지 바로 아래, 나가는 법은 그 아래 바탕 끝 줄
 	if absf(session.over_label.offset_top - (y + 4.0)) > 0.5:
 		session.over_label.offset_top = y + 4.0  # (둘 다 화면 가운데 기준)

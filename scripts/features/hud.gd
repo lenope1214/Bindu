@@ -176,7 +176,7 @@ func _refresh_dps() -> void:
 	if sig == dps_sig:
 		return
 	dps_sig = sig
-	session.dps_head.text = session.ui_layout_system._kh("실측 DPS · 최근 5초 (D)" if live else "실측 DPS · 지난 웨이브 (D)")
+	session.dps_head.text = session.ui_layout_system._kh("DPS · 최근 5초 (D)" if live else "DPS · 지난 웨이브 (D)")
 	for c in dps_list.get_children():
 		c.queue_free()
 	session.dps_panel.set_folded(folded)
@@ -555,7 +555,8 @@ func _fit_panels() -> void:
 			continue
 		if c == session.records_panel and not session.board_box.visible:
 			# 맵별 기록: 창 높이를 글 높이에 맞춘다 (예전엔 610 고정이라 아래 절반이 빈칸)
-			var rh := clampf(session.records_panel.get_line_count() * session.records_panel.get_line_height() + 40.0, 160.0, 610.0)
+			var rv: RecordsView = session.menu_system.records_view
+			var rh := clampf(rv.need_h() if rv.visible else session.records_panel.get_line_count() * session.records_panel.get_line_height() + 40.0, 160.0, 610.0)
 			if absf(session.records_panel.offset_bottom - session.records_panel.offset_top - rh) > 0.5:
 				session.records_panel.offset_top = -rh / 2.0 - 20.0
 				session.records_panel.offset_bottom = rh / 2.0 - 20.0

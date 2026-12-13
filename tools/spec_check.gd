@@ -2440,12 +2440,15 @@ func _maps() -> void:
 	Meta.map_id = "cross"
 	Meta.fix()
 	var hidden_ok: bool = cyc_ok and Meta.map_id == "plain" and "cross" in Meta.MAP_IDS and "storm" in Meta.MAP_IDS
-	var sub_t: String = (main.menu_system.map_label.get_meta("sub") as Label).text.replace("\u2060", "")  # _kr_keep 줄바꿈 방지 문자
-	var aff_shown: bool = sub_t.contains("친화") and sub_t.contains(Elem.NAMES[MapRule.aff("elem")[0]])
+	# 친화 카드 글은 맵 카드 말풍선 (카드 아래엔 친화 속성 그림, 2026-12-13 글→그림)
+	var aff_shown := true
+	for mc: Button in main.menu_system.map_cards:
+		var mid: String = mc.get_meta("map")
+		aff_shown = aff_shown and mc.tooltip_text.contains("친화") and mc.tooltip_text.contains(Elem.NAMES[MapRule.aff("elem", mid)[0]])
 	Meta.map_id = map0
 	Rules.tune["map_on"] = mo
 	main.menu_system._refresh_menu()
-	ok("MAPX-09", n_ok and picked and aff_shown and hidden_ok, "준비 화면 맵 카드: 평원·소용돌이·회랑 세 장, 누르면 그 맵, 아래 설명에 친화 카드, 십자로·폭풍은 고를 수 없음 %s" % hidden_ok)
+	ok("MAPX-09", n_ok and picked and aff_shown and hidden_ok, "준비 화면 맵 카드: 평원·소용돌이·회랑 세 장, 누르면 그 맵, 카드 말풍선에 친화 카드, 십자로·폭풍은 고를 수 없음 %s" % hidden_ok)
 
 
 # ---------- 결과 상세 ----------

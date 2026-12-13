@@ -31,6 +31,7 @@ func _toggle_board() -> void:
 	board_season = 0
 	board_period = "all"
 	session.records_panel.text = ""
+	session.menu_system.records_view.visible = false
 	session.board_box.visible = true
 	_board_fit()
 	session.net.seasons()

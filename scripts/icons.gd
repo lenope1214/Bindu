@@ -131,6 +131,37 @@ static func draw(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -
 		"speed":
 			for dx in [-0.55, 0.45]:
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2((dx - 0.5) * s, -s * 0.75), c + Vector2((dx + 0.5) * s, 0), c + Vector2((dx - 0.5) * s, s * 0.75)]), col)
+		"focus":
+			# 중앙 기술 집중: 위로 겹친 갈매기표 (공격 속도↑)
+			for k in 2:
+				var y := c.y + s * (0.35 - k * 0.6)
+				ci.draw_polyline(PackedVector2Array([Vector2(c.x - s * 0.75, y + s * 0.3), Vector2(c.x, y - s * 0.35), Vector2(c.x + s * 0.75, y + s * 0.3)]), col, maxf(2.0, s * 0.24))
+		"hold":
+			# 붙잡기: 고리 안 멈춤 막대 둘
+			ci.draw_arc(c, s * 0.92, 0, TAU, 24, col, maxf(1.5, s * 0.16))
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.42, -s * 0.45), Vector2(s * 0.28, s * 0.9)), col)
+			ci.draw_rect(Rect2(c + Vector2(s * 0.14, -s * 0.45), Vector2(s * 0.28, s * 0.9)), col)
+		"brand":
+			# 낙인: 과녁 + 아래로 깨진 금 (받는 피해↑)
+			ci.draw_arc(c, s * 0.9, 0, TAU, 24, col, maxf(1.5, s * 0.16))
+			ci.draw_arc(c, s * 0.45, 0, TAU, 16, col, maxf(1.5, s * 0.16))
+			ci.draw_circle(c, s * 0.15, col)
+			for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				ci.draw_line(c + d * s * 0.95, c + d * s * 1.25, col, maxf(1.5, s * 0.16))
+		"lock":
+			ci.draw_arc(c + Vector2(0, -s * 0.2), s * 0.45, PI, TAU, 10, col, maxf(1.5, s * 0.2))
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.7, -s * 0.2), Vector2(s * 1.4, s * 1.05)), col)
+		"cards":
+			# 카드 두 장
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.85, -s * 0.6), Vector2(s * 1.0, s * 1.4)), Color(col, 0.55), false, maxf(1.5, s * 0.16))
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.2, -s * 0.85), Vector2(s * 1.0, s * 1.4)), col, false, maxf(1.5, s * 0.16))
+		"save":
+			# 저장: 디스크
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.85, -s * 0.85), Vector2(s * 1.7, s * 1.7)), col, false, maxf(1.5, s * 0.16))
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.45, -s * 0.85), Vector2(s * 0.9, s * 0.6)), col)
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.5, s * 0.15), Vector2(s * 1.0, s * 0.55)), Color(col, 0.55))
+		"stop":
+			ci.draw_rect(Rect2(c - Vector2(s, s) * 0.7, Vector2(s, s) * 1.4), col)
 		"place_new":
 			# 빈 곳에 새 오브젝트: 점선 원 + 더하기
 			for k in 8:

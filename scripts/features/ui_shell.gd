@@ -234,9 +234,12 @@ func _build_ui() -> void:
 	session.skip_badge = Button.new()
 	session.skip_badge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	session.skip_badge.position = Vector2(-210, -146)  # 웨이브 시작 버튼 위
-	session.skip_badge.size = Vector2(420, 36)
+	session.skip_badge.size = Vector2(300, 40)
 	session.skip_badge.add_theme_color_override("font_color", Color(0.75, 0.9, 1))
 	session.skip_badge.pressed.connect(session.run_flow_system._toggle_skip_stop)
+	# 글 두 줄(연속 전투 n/m · 특성·카드·새로고침 보류 수 · 멈추기) 대신 점 진행 + 그림 칩 + 멈춤 단추 (2026-12-13 글→그림)
+	session.skip_badge.custom_minimum_size = Vector2(300, 40) * (Meta.fs(20) / 20.0)  # 폭은 내용에 맞춰 run_flow._skip_badge_w
+	session.skip_badge.draw.connect(session.run_flow_system._draw_skip_badge)
 	session.skip_badge.visible = false
 	root.add_child(session.skip_badge)
 

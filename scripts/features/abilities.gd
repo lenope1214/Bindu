@@ -329,6 +329,39 @@ func skill_mode_text() -> String:
 	return "기술: 자동" if Meta.skill_auto else "기술: 수동"
 
 
+## 기술 자동·수동 버튼 글 (그림 옆 한 낱말).
+func skill_mode_short() -> String:
+	return "자동" if Meta.skill_auto else "수동"
+
+
+## 기술 버튼 한 칸: 왼쪽 그림 · 이름 · 짧은 효과, 아래 다시 차는 막대 (남은 초는 막대 오른쪽 끝).
+func _draw_skill_btn(b: Button) -> void:
+	var session: BinduSession = self.session
+	if not b.has_meta("skill_st"):
+		return
+	var st: Array = b.get_meta("skill_st")
+	var id: String = st[0]
+	var fill: float = st[1]
+	var ready: bool = st[2] == 0
+	var col: Color = Skill.COLORS[id]
+	var h := b.size.y
+	var ic := Vector2(minf(28.0, h * 0.55), h * 0.45)
+	b.draw_circle(ic, h * 0.3, Color(col, 0.22 if ready else 0.1))
+	Icons.draw(b, id, ic, h * 0.17, col if ready else Color(col, 0.6))
+	var fs := Meta.fs(17)
+	var x := ic.x + h * 0.36 + 4.0
+	var short: String = {"focus": "공격 속도↑", "hold": "구체 멈춤", "brand": "받는 피해↑"}.get(id, "")
+	b.draw_string(session.ui_font, Vector2(x, h * 0.45), Skill.NAMES[id], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - x - 6.0, fs, col if ready else Color(1, 1, 1, 0.8))
+	b.draw_string(session.ui_font, Vector2(x, h * 0.45 + Meta.fs(12) + 3.0), short, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - x - 6.0, Meta.fs(12), Color(1, 1, 1, 0.55))
+	# 다시 차는 막대: 다 차면 기술 색으로 꽉
+	var bar := Rect2(8.0, h - 7.0, b.size.x - 16.0, 3.0)
+	b.draw_rect(bar, Color(1, 1, 1, 0.12))
+	b.draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, bar.size.y)), col if ready else Color(col, 0.75))
+	if not ready:
+		var sec := "%.1f" % (st[2] / 10.0)
+		b.draw_string(session.ui_font, Vector2(0, h - 11.0), sec, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 8.0, Meta.fs(12), Color(1, 1, 1, 0.75))
+
+
 func toggle_skill_auto() -> void:
 	Meta.skill_auto = not Meta.skill_auto
 	session.progression_system._save_best()
@@ -352,8 +385,10 @@ func _skill_ui() -> void:
 	var show := session.phase == session.Phase.WAVE and not session.skill_ids.is_empty() and not session.title_label.visible
 	if is_instance_valid(skill_auto_btn):
 		skill_auto_btn.visible = show
-		if skill_auto_btn.text != skill_mode_text():
-			skill_auto_btn.text = skill_mode_text()
+		var mode_t := skill_mode_short()
+		if skill_auto_btn.text != mode_t:
+			skill_auto_btn.text = mode_t
+			skill_auto_btn.tooltip_text = "%s · 누르면 수동·자동 전환\n자동은 조건에 맞을 때 기술을 사용해요" % skill_mode_text()
 		skill_auto_btn.set_pressed_no_signal(Meta.skill_auto)
 	for i in session.skill_btns.size():
 		var b: Button = session.skill_btns[i]
@@ -362,16 +397,17 @@ func _skill_ui() -> void:
 			continue
 		var id: String = session.skill_ids[i]
 		var left := skill_left(id)
-		var effect: String = {"focus": "공격 속도↑", "hold": "구체 멈춤", "brand": "받는 피해↑"}[id]
-		var readiness := "준비" if left <= 0.0 else "실제 약 %.1f초" % (left / maxf(0.01, session.game_speed * skill_speed_factor()))
-		var txt: String = "%s · %s\n%s" % [Skill.NAMES[id], effect, readiness]
-		if b.text != txt:
-			b.text = txt
+		# 글 세 줄(이름·효과·남은 초) 대신 그림 + 이름 + 다시 차는 막대 (2026-12-13 글→그림): 남은 실제 초는 막대 끝 작은 숫자
+		var real_left := left / maxf(0.01, session.game_speed * skill_speed_factor())
+		var full := maxf(0.01, Skill.cd_full(id, session.perks.get("quick", 0)))
+		var st := [id, snappedf(clampf(1.0 - left / full, 0.0, 1.0), 0.02), ceili(real_left * 10.0) if left > 0.0 else 0, session.skill_arm == id]
+		if not b.has_meta("skill_st") or b.get_meta("skill_st") != st:
+			b.set_meta("skill_st", st)
+			b.queue_redraw()
+		if b.text != "":
+			b.text = ""
 		var col: Color = Skill.COLORS[id]
-		b.modulate = Color(1, 1, 1, 1) if left <= 0.0 else Color(1, 1, 1, 0.55)
-		var fc: Color = col if left <= 0.0 else Color(1, 1, 1, 0.8)
-		if b.get_theme_color("font_color") != fc:  # 같은 값으로 덮어써도 테마가 바뀐 것으로 쳐 매 프레임 다시 그렸다
-			b.add_theme_color_override("font_color", fc)
+		b.modulate = Color(1, 1, 1, 1) if left <= 0.0 else Color(1, 1, 1, 0.7)
 		b.tooltip_text = "%s (%d): %s\n%s\n웨이브마다 재충전 · 현재 x%.2f · %s" % [Skill.NAMES[id], i + 1, Skill.desc(id), skill_cooldown_text(id), session.game_speed * skill_speed_factor(), skill_mode_text()]
 		var armed := session.skill_arm == id
 		if not b.has_meta("armed") or b.get_meta("armed") != armed:
@@ -381,8 +417,8 @@ func _skill_ui() -> void:
 			sb.border_color = col
 			sb.set_border_width_all(3 if armed else 2)
 			sb.set_corner_radius_all(10)
-			for st in ["normal", "hover", "pressed"]:
-				b.add_theme_stylebox_override(st, sb)
+			for style_name in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(style_name, sb)
 
 
 func _make_skill_btns(root: Control) -> void:
@@ -390,13 +426,14 @@ func _make_skill_btns(root: Control) -> void:
 	skill_auto_btn = Button.new()
 	skill_auto_btn.name = "SkillAutoMode"
 	skill_auto_btn.toggle_mode = true
-	skill_auto_btn.text = skill_mode_text()
-	skill_auto_btn.tooltip_text = "자동은 조건에 맞을 때 기술을 사용해요. 누르면 수동·자동 전환"
-	skill_auto_btn.custom_minimum_size = Vector2(120, 36)
+	skill_auto_btn.text = skill_mode_short()
+	skill_auto_btn.tooltip_text = "%s · 누르면 수동·자동 전환\n자동은 조건에 맞을 때 기술을 사용해요" % skill_mode_text()
+	skill_auto_btn.custom_minimum_size = Vector2(96, 36)
 	skill_auto_btn.focus_mode = Control.FOCUS_ALL
 	skill_auto_btn.hide()
 	skill_auto_btn.pressed.connect(toggle_skill_auto)
 	root.add_child(skill_auto_btn)
+	session.cards_system._icon_btn(skill_auto_btn, func(): return ["auto" if Meta.skill_auto else "click", Color(0.6, 1, 0.7) if Meta.skill_auto else Color(1, 1, 1, 0.75)])
 	for i in 2:
 		var b := Button.new()
 		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -407,6 +444,7 @@ func _make_skill_btns(root: Control) -> void:
 		b.visible = false
 		b.pressed.connect(_arm_skill.bind(i))
 		root.add_child(b)
+		b.draw.connect(_draw_skill_btn.bind(b))
 		session.cards_system._keycap(b, str(i + 1))
 		session.skill_btns.append(b)
 
