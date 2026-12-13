@@ -392,7 +392,7 @@ static var HIT := {
 }
 ## 공격 모양 (온라인 패치 rules "Tower.SHAPE.<이름>"). 길이는 공격방식 레벨 사거리·range_<id>·크기 강화를 곱한다.
 static var SHAPE := {
-	"spray_len": 200.0,  # 분사 길이
+	"spray_len": 300.0,  # 분사 길이 (2026-12-13 200→300)
 	"spray_ang": 0.35,  # 분사 부채꼴 반각(라디안)
 	"stream_len": 260.0,  # 물줄기 길이
 	"stream_w": 10.0,  # 물줄기 판정 반폭
@@ -402,10 +402,10 @@ static var SHAPE := {
 	"chain_ang": 0.5,  # 연쇄 번개 첫 대상 찾는 반각(라디안)
 	"chain_jump": 110.0,  # 연쇄 번개 튀는 거리
 	"chain_n": 3,  # 연쇄 번개 튀는 수 (+공격방식 레벨 +튕김)
-	"sonic_len": 230.0,  # 음파 길이
+	"sonic_len": 380.0,  # 음파 길이 (2026-12-13 230→380)
 	"sonic_ang": 0.5,  # 음파 부채꼴 반각(라디안)
 	"sonic_far": 0.5,  # 음파 끝에서 줄어드는 피해 몫
-	"clock_len": 240.0,  # 시계침 길이
+	"clock_len": 380.0,  # 시계침 길이 (2026-12-13 240→380)
 	"clock_w": 10.0,  # 시계침 판정 반폭
 	"clock_arc": 0.7,  # 시계침 왕복 반각(라디안)
 	"clock_sweep": 1.6,  # 시계침 한 번 왕복 시간(초, 공격 속도로 나눔)
@@ -1942,12 +1942,12 @@ static func reflex_range_of(pat: String, l: int, total: int, size_n: float, wind
 	var r := rr_of(pat, l)
 	match pat:
 		"shot": return _reflex_flight_range(shot_range(total, size_n), wind, weather)
-		"spray": return 200.0 * r * s
-		"stream": return 260.0 * r * s
-		"chain": return 280.0 * r * s
+		"spray": return SHAPE.spray_len * r * s
+		"stream": return SHAPE.stream_len * r * s
+		"chain": return SHAPE.chain_len * r * s
 		"gust": return _reflex_flight_range(far_start_of("gust", l, total, size_n), wind, weather)  # 화면 끝까지 날지만 감지는 감소 시작 거리까지
-		"sonic": return 230.0 * r * s
-		"clock": return 240.0 * r * s
+		"sonic": return SHAPE.sonic_len * r * s
+		"clock": return SHAPE.clock_len * r * s
 		"lob": return _reflex_flight_range(LOB_RANGE * r, wind, weather)
 		"wall":
 			var farthest := 0.0

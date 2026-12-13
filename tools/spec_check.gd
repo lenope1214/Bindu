@@ -790,6 +790,15 @@ func _far() -> void:
 		and is_equal_approx(Tower.far_k(st + 5000.0, st), Rules.far_min) and Tower.far_start_of("spray", 1, 1, 0.0) == INF
 	ok("PAT-07", reach.is_empty() and weak.is_empty() and math,
 		"방향성 공격 화면 끝까지 + 멀면 약해짐 (못 닿음: %s, 안 약해짐: %s, 감소식 %s)" % [str(reach), str(weak), str(math)])
+	# 짧은 공격방식 사거리 (2026-12-13): 분사 300·음파 380·시계침 380, 자동 조준 탐색 거리도 같은 길이
+	var lens := {"spray": 300.0, "sonic": 380.0, "clock": 380.0}
+	var len_ok := true
+	for p in lens:
+		var want: float = lens[p] * Tower.rr_of(p, 1)
+		if not is_equal_approx(Tower.SHAPE[p + "_len"], lens[p]) or not is_equal_approx(Tower.reflex_range_of(p, 1, 1, 0.0, 0.0, 0.0), want) \
+				or not is_equal_approx(Tower.reflex_range_of(p, 1, 1, 2.0, 0.0, 0.0), want * (1.0 + Rules.size_k * 2.0)):
+			len_ok = false
+	ok("PAT-08", len_ok, "분사 300·음파 380·시계침 380, 자동 조준 탐색 거리 같음")
 
 
 ## 블랙홀 중력 우물 (2026-11-01): 사거리 안 구체가 가장 빽빽한 곳에 떨어지고, 안 구체가 남에게 받은 피해 20%를 모았다가 끝에 나눠 넣음
