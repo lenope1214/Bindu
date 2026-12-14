@@ -261,7 +261,8 @@ func affect(orbs: Array, delta: float) -> void:
 				var away: Vector2 = (o.position - position).normalized()
 				o.position = position + away * (radius + o.radius())
 				o.root(0.1, false)
-				_hit(o, Rules.t("wall_dmg") * Tower.pw(level) * delta * _rapid(), delta * 3.0)
+				# 속사는 바위를 다시 세우는 속도에만 (2026-12-14 사용자: 재건·피해 둘 다 곱해 속사 벽만 너무 셌다)
+				_hit(o, Rules.t("wall_dmg") * Tower.pw(level) * delta, delta * 3.0)
 				hp -= Rules.t("wall_drain") * (3.0 if o.kind == Orb.Kind.BOSS else 1.0) * delta
 	if kind == "rock" and hp <= 0.0:
 		life = 0.0

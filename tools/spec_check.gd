@@ -938,21 +938,31 @@ func _mods_area() -> void:
 	await process_frame
 	ok("MOD-08", t.src.get("mod:bounce", 0.0) > 0.0 and is_equal_approx(t.bounce_iv(), Rules.t("bounce_iv")),
 		"튕김 분사: 튕김 탄 피해 %.2f (%.1f초마다)" % [t.src.get("mod:bounce", 0.0), t.bounce_iv()])
-	# MOD-09 벽·투척 속사는 닿은 피해 속도에, 벽 크기는 체력·시간에. 시계침·연쇄 번개 유도 막힘. 관통 연사 유도 보정은 3개째부터
+	# MOD-09 벽 속사는 다시 세우는 속도에만(바위 피해엔 안 붙음), 투척 속사는 닿은 피해 속도에, 벽 크기는 체력·시간에. 시계침·연쇄 번개 유도 막힘. 관통 연사 유도 보정은 3개째부터
 	_clear()
 	var w := _tower(c + Vector2(-200, 0))
 	w.set_pattern("wall")
 	w.add_mod("rapid")
 	w.add_mod("rapid")
 	w.add_mod("size")
+	var w0 := _tower(c + Vector2(-200, 160))
+	w0.set_pattern("wall")
+	w0.add_mod("size")
 	var z: Zone = main.spawning_system.spawn_zone("rock", 1, c, w)
-	var rk: float = z._rapid()
+	var z0: Zone = main.spawning_system.spawn_zone("rock", 1, c + Vector2(0, 300), w0)
 	var life: float = z.max_life
-	ok("MOD-09", is_equal_approx(rk, 1.0 + 2.0 * Rules.rapid_k) and is_equal_approx(life, 12.0 * w.sz())
+	var wo_a := _orb(c, 1000.0)
+	var wo_b := _orb(c + Vector2(0, 300), 1000.0)
+	z.affect([wo_a], 0.1)
+	z0.affect([wo_b], 0.1)
+	var da := 1000.0 - wo_a.hp
+	var db := 1000.0 - wo_b.hp
+	var rk := da / maxf(db, 0.001)
+	ok("MOD-09", da > 0.0 and is_equal_approx(rk, 1.0) and w.spd_k() > w0.spd_k() and is_equal_approx(life, 12.0 * w.sz())
 		and ["wall", "wisp", "clock", "chain"].all(func(pat): return not Pat.mod_ok(pat, "homing"))
 		and not "혼불은" in Pat.MODS["homing"]["desc"] and "벽·혼불·시계침·연쇄 번개에는 못 넣어요." in Pat.MODS["homing"]["desc"]
 		and is_equal_approx(Pat.mod_fix("thorn", "homing", 2.0), 1.0) and is_equal_approx(Pat.mod_fix("thorn", "homing", 5.0), Pat.MOD_FIX["thorn"]["homing"]),
-		"벽 속사 2개 피해 속도 x%.2f, 크기 1개 벽 %.1f초, 시계침·연쇄 유도 막힘, 관통 연사 유도 2개 보정 x%.2f" % [rk, life, Pat.mod_fix("thorn", "homing", 2.0)])
+		"벽 속사 2개 바위 피해 x%.2f(1이어야), 크기 1개 벽 %.1f초, 시계침·연쇄 유도 막힘, 관통 연사 유도 2개 보정 x%.2f" % [rk, life, Pat.mod_fix("thorn", "homing", 2.0)])
 	# MOD-14 크기 피해는 공격방식 자기 공격에만: 보조 공격·실어 나른 특징 피해(dmg_k_bare)엔 안 붙고, 숨은 보정 칸도 정보 줄에 보인다
 	_clear()
 	var sz_t := _tower(c + Vector2(-200, 0))
