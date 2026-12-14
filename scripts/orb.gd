@@ -143,6 +143,13 @@ var root_dr := 0  # 연달아 걸린 기절 횟수
 var root_dr_t := 0.0  # 마지막 기절 뒤 지난 시간
 var root_immune := 0.0  # 기절 면역 남은 시간
 var flash := 0.0
+var hit_col := Color.WHITE  # 마지막으로 때린 오브젝트 색 (번쩍임 색, OrbLook)
+var squash_t := 0.0  # 맞고 움찔 남은 시간 (노드 크기만, 다시 그리지 않음)
+var squash_x := true  # 가로에서 맞음 (가로로 찌그러짐)
+var squash_m := 1.0  # 움찔 세기 (치명타·금속 일격은 더 크게)
+var spark_cd := 0.0  # 피격 불티 간격
+var wind_t := 0.0  # 바람에 밀린 뒤 바람줄 남은 시간 (꾸밈)
+var wind_dir := Vector2.ZERO
 var _combat_port: BinduCombat
 var _field_view_port: BinduFieldView
 var _spawning_port: BinduSpawning
@@ -209,6 +216,7 @@ func step(delta: float) -> void:
 	if ghost:
 		position = position.lerp(net_pos, minf(1.0, delta * 15.0)) if position.distance_to(net_pos) < 120.0 else net_pos
 		if flash > 0.0: flash = maxf(flash - delta, 0.0)
+		_squash_step(delta)
 		_redraw_if_changed()
 		return
 	if pincer_cd > 0.0: pincer_cd = maxf(pincer_cd - delta, 0.0)
@@ -223,6 +231,7 @@ func step(delta: float) -> void:
 	if stagger_t > 0.0: stagger_t = maxf(stagger_t - delta, 0.0)
 	if vuln_t > 0.0: vuln_t = maxf(vuln_t - delta, 0.0)
 	if flash > 0.0: flash = maxf(flash - delta, 0.0)
+	_squash_step(delta)
 	if frozen_t > 0.0: frozen_t = maxf(frozen_t - delta, 0.0)
 	if tune_t > 0.0: tune_t = maxf(tune_t - delta, 0.0)
 	if ring_cd > 0.0: ring_cd = maxf(ring_cd - delta, 0.0)
@@ -327,6 +336,35 @@ func _blood_step(delta: float) -> void:
 			Side.smear_pt(self)
 
 
+## 맞고 움찔: 맞은 쪽으로 찌그러졌다 되튐. 노드 크기만 바꿔 다시 그리지 않는다 (OrbLook)
+func _squash_step(delta: float) -> void:
+	if spark_cd > 0.0: spark_cd = maxf(spark_cd - delta, 0.0)
+	if wind_t > 0.0: wind_t = maxf(wind_t - delta, 0.0)
+	if squash_t <= 0.0:
+		return
+	squash_t = maxf(squash_t - delta, 0.0)
+	var k := OrbLook.squash_k(squash_t) * squash_m if squash_t > 0.0 else 0.0
+	var a := 1.0 - k * 0.2
+	var b := 1.0 + k * 0.1
+	scale = Vector2(a, b) if squash_x else Vector2(b, a)
+
+
+## 맞았을 때 보이는 반응: 때린 색 번쩍·움찔·불티 (계산엔 영향 없음, 불티는 꾸밈이라 따로 만든 난수)
+func _hit_react(source, crit: bool) -> void:
+	if is_instance_valid(source) and source is Tower:
+		hit_col = source.color()
+		var d: Vector2 = position - source.position
+		if d.length_squared() > 1.0:
+			squash_x = absf(d.x) >= absf(d.y)
+			if main and spark_cd <= 0.0:
+				spark_cd = 0.1
+				_spawning_port.hit_sparks(position - d.normalized() * radius(), -d.normalized(), hit_col, crit)
+	else:
+		hit_col = Color.WHITE
+	squash_m = 1.35 if crit else 1.0
+	squash_t = OrbLook.SQUASH_T
+
+
 ## 구체는 위치가 바뀌어도 다시 그릴 필요가 없다(노드 위치로 옮겨진다). 모양을 바꾸는 상태가 달라졌을 때만 다시 그린다.
 ## 후반 구체 300개를 매 프레임 다시 그리던 것이 그리기 비용의 대부분이었다. 보스·등장 연출은 매 프레임.
 var _sig := -1
@@ -348,6 +386,7 @@ func _redraw_if_changed() -> void:
 		| int(slow_timer > 0.0) << 4 | int(sturdy and silence_t <= 0.0) << 5 | int(silence_t > 0.0) << 7 \
 		| int(bleed_t > 0.0) << 6 | state << 8 | (int(ring) + 1 if tune_t > 0.0 else 0) << 11 | roundi(clampf(hp / max_hp, 0.0, 1.0) * 48.0) << 14 \
 		| int(radius()) << 22
+	sg ^= OrbLook.sig(self) * 0x3c6ef372
 	if kind == Kind.FAST:
 		sg |= posmod(roundi((target - position).angle() / TAU * 90.0), 90) << 30
 	if bodied:
@@ -414,7 +453,8 @@ func hurt(amount: float, crit := false, source = null) -> float:
 	if echo_t > 0.0:
 		echo_amt += d * echo_frac
 	if amount > 0.3:
-		flash = 0.08
+		flash = 0.12
+		_hit_react(source, crit)
 	if crit and main:
 		_spawning_port.popup(position, d, Color(1, 0.9, 0.3), true)
 		main.sfx.play("crit")
@@ -738,6 +778,8 @@ func stagger(dist: float) -> void:
 		return
 	push_budget -= ok
 	stagger_t = minf(stagger_t + ok / speed, STAGGER_MAX)
+	squash_t = OrbLook.SQUASH_T  # 멈칫: 크게 움찔
+	squash_m = 1.5
 
 
 ## 밀쳐내기(바람·돌풍·밀물·역류·반격 등 맞혀서 미는 것): 중앙(목표) 쪽 힘은 없애고, 바깥으로 밀리는 거리는 밀림 여유에서.
@@ -765,6 +807,9 @@ func knock(v: Vector2) -> void:
 			push_budget -= sok
 			v -= side * (1.0 - sok / sl)
 	position += v
+	if v.length_squared() > 4.0:
+		wind_t = 0.35
+		wind_dir = v.normalized()
 
 
 ## 끌기(블랙홀·소용돌이 등 한곳으로 모으는 것): 중앙 반대쪽으로 끌리는 만큼만 밀림 여유에서 빠진다(옆·안쪽은 그대로).
@@ -893,14 +938,18 @@ func _draw() -> void:
 	var body := Color(0.85, 0.85, 0.9)
 	if BODY_COLORS.has(species):
 		body = BODY_COLORS[species]
-	if flash > 0.0:
-		body = Color.WHITE
+	if OrbLook.wet(self):
+		body = body.lerp(Elem.COLORS[Elem.WATER], 0.3)
 	if poison_t > 0.0:
-		body = body.lerp(Elem.COLORS[Elem.POISON], 0.35)
+		body = body.lerp(Elem.COLORS[Elem.POISON], 0.3)
 	if burn_t > 0.0:
-		body = body.lerp(Elem.COLORS[Elem.FIRE], 0.35)
+		body = body.lerp(Elem.COLORS[Elem.FIRE], 0.25)
 	if vuln_t > 0.0:
-		body = body.lerp(Elem.COLORS[Elem.DARK], 0.35)
+		body = body.lerp(Elem.COLORS[Elem.DARK].darkened(0.3), 0.35)
+	if chill > 0.5 and frozen_t <= 0.0:
+		body = body.lerp(Color(0.9, 0.97, 1.0), 0.15 * OrbLook.chill_n(self))
+	if flash > 0.0:
+		body = hit_col.lerp(Color.WHITE, 0.35)  # 맞은 속성 색으로 번쩍
 	match kind:
 		Kind.FAST:
 			# 진행 방향을 향한 뾰족한 모양 (돌진: 웅크리면 짧아지고 노란 점선 테두리, 돌진 중엔 노란 꼬리)
@@ -949,12 +998,12 @@ func _draw() -> void:
 					draw_arc(Vector2(4.0, -r - 5.0), 4.0, 0.0, PI, 6, wc, 2.0)
 				_:
 					draw_circle(Vector2.ZERO, r, body)
+	if flash > 0.0 and kind != Kind.BOSS:
+		draw_circle(Vector2.ZERO, r * 0.45, Color(1, 1, 1, 0.8))  # 번쩍임 가운데 흰 심
 	if late != "":
 		_draw_late(r)
 	var frac := clampf(hp / max_hp, 0.0, 1.0)
 	draw_arc(Vector2.ZERO, r + 3.0, -PI / 2, -PI / 2 + TAU * frac, 24, Color(1, 0.3, 0.4), 2.0)
-	if slow_timer > 0.0:
-		draw_arc(Vector2.ZERO, r - 3.0, 0, TAU, 24, Elem.COLORS[Elem.WATER], 2.0)
 	if shield > 0.0:
 		var hex := PackedVector2Array()
 		for i in 7:
@@ -978,50 +1027,18 @@ func _draw() -> void:
 		for i in 4:
 			var d := Vector2.from_angle(PI / 4 + i * PI / 2)
 			draw_line(d * base, d * (base + 7.0), Color(0.75, 0.75, 0.8), 4.0)
-	if frozen_t > 0.0:
-		# 얼음 결정
-		draw_circle(Vector2.ZERO, r + 2.0, Color(0.75, 0.93, 1.0, 0.5))
-		for i in 6:
-			var a := TAU * i / 6
-			draw_line(Vector2.ZERO, Vector2(cos(a), sin(a)) * (r + 6.0), Color(1, 1, 1, 0.8), 2.0)
-	elif root_timer > 0.0:
-		draw_arc(Vector2.ZERO, r + 6.0, 0, TAU, 24, Elem.COLORS[Elem.EARTH], 3.0)
-	elif stagger_t > 0.0:
-		# 경직: 금속색 고리
-		draw_arc(Vector2.ZERO, r + 5.0, 0, TAU, 24, Elem.COLORS[Elem.METAL], 2.5)
-	elif root_immune > 0.0:
-		# 기절 면역: 옅은 흰 고리
-		draw_arc(Vector2.ZERO, r + 6.0, 0, TAU, 24, Color(1, 1, 1, 0.35), 1.5)
-	if bleed_t > 0.0:
-		# 출혈: 아래로 맺힌 핏방울
-		var bc: Color = Elem.COLORS[Elem.BLOOD]
-		draw_circle(Vector2(0, r + 4.0), 3.0, bc)
-		draw_colored_polygon(PackedVector2Array([Vector2(-2.6, r + 3.0), Vector2(0, r - 2.0), Vector2(2.6, r + 3.0)]), bc)
-	if confuse_t > 0.0:
-		# 현혹: 머리 위 도는 물결 두 개
-		var ic: Color = Elem.COLORS[Elem.ILLUSION]
-		draw_arc(Vector2(-4.0, -r - 6.0), 4.0, PI, TAU, 8, ic, 2.0)
-		draw_arc(Vector2(4.0, -r - 6.0), 4.0, 0.0, PI, 8, ic, 2.0)
+	# 상태 그림 (화상·젖음·냉기·얼음·덩굴·기절·멈칫·약화·중독·출혈·현혹·메아리·혼불, OrbLook)
+	var icons: Array = OrbLook.still(self, self, r, appear) if OrbLook.any(self) else OrbLook._NONE
 	if tune_t > 0.0:
 		# 울림: 쌓인 만큼 분홍 호
 		var rc: Color = Elem.COLORS[Elem.SOUND]
 		for i in 3:
 			var a0 := -PI / 2 + TAU * i / 3
 			draw_arc(Vector2.ZERO, r + 4.5, a0 + 0.25, a0 + TAU / 3 - 0.25, 8, Color(rc, 0.9 if i < int(ring) else 0.3), 2.0)
-	if echo_t > 0.0:
-		# 메아리: 금빛 시계 바늘
-		var tc: Color = Elem.COLORS[Elem.TIME]
-		draw_line(Vector2.ZERO, Vector2.from_angle(-PI / 2 + echo_t * PI) * (r - 2.0), tc, 2.0)
 	if silence_t > 0.0:
 		draw_line(Vector2(-r, -r) * 0.7, Vector2(r, r) * 0.7, Color(0.4, 0.3, 0.5, 0.8), 2.5)
 	if jam != "":
 		_draw_jam(r)
-	# 상태 표시 점: 화상·중독·약화·감속
-	var icons: Array = []
-	if burn_t > 0.0: icons.append(Elem.COLORS[Elem.FIRE])
-	if poison_t > 0.0: icons.append(Elem.COLORS[Elem.POISON])
-	if vuln_t > 0.0: icons.append(Elem.COLORS[Elem.DARK])
-	if slow_timer > 0.0: icons.append(Elem.COLORS[Elem.WATER])
 	if amp.has("brand"):
 		# 중앙 기술 낙인: 붉은 과녁
 		draw_arc(Vector2.ZERO, r + 5.0, 0, TAU, 20, Color(1.0, 0.45, 0.55, 0.9), 2.0)

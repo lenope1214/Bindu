@@ -115,6 +115,7 @@ func _initialize():
 	await _result_detail()
 	_meta_misc()
 	_fx_off()
+	_hitfx()
 	_carry_cards()
 	_side()
 	_side_mix()
@@ -4116,6 +4117,66 @@ func _fx_off() -> void:
 	main.particles.clear()
 	main.bolts.clear()
 	main.beams.clear()
+	_clear()
+
+
+func _hitfx() -> void:
+	# 구체 피격·상태 그림(UI-59): 맞으면 때린 색 번쩍·움찔(크기만)·불티, 상태 그림은 서명으로 다시 그림, 꾸밈은 효과 끄기·배속에 따라 줄임
+	_fresh()
+	var was: bool = Meta.fx_off
+	main.menu_system.set_fx_off(false)
+	var sp = main.spawning_system
+	var t := _tower(main.viewport_system.core() + Vector2(-200, 0), Elem.WATER)
+	var o := _orb(main.viewport_system.core() + Vector2(-120, 0), 500.0)
+	main.particles.clear()
+	seed(777)
+	var r0 := randf()
+	seed(777)
+	o.hurt(10.0, false, t)
+	var same_rng := is_equal_approx(randf(), r0)  # 불티는 꾸밈 난수 (게임 난수 순서 그대로)
+	var flash: bool = is_equal_approx(o.flash, 0.12) and o.hit_col.is_equal_approx(t.color()) and o.squash_t > 0.0 and o.squash_x
+	var sparks: bool = not main.particles.is_empty()
+	o.step(0.05)
+	var squashed: bool = o.scale.x < 0.99 and o.scale.y > 1.0
+	for i in 10:
+		o.step(0.05)
+	var back: bool = o.scale.is_equal_approx(Vector2.ONE)
+	# 상태 그림이 바뀌면 다시 그림 (냉기 겹·덩굴 겹·혼불·젖음은 서명에)
+	var s0 := OrbLook.sig(o)
+	o.chill = 2.0
+	var s1 := OrbLook.sig(o)
+	o.chill = 0.0
+	o.vine = 2.0
+	var s2 := OrbLook.sig(o)
+	o.vine = 0.0
+	o.soul_t = 1.0
+	var s3 := OrbLook.sig(o)
+	var sig_ok := s0 != s1 and s0 != s2 and s0 != s3 and s1 != s2
+	# 큰 그림은 둘까지, 넘친 상태는 머리 위 점
+	o.soul_t = 0.0
+	o.frozen_t = 1.0
+	o.burn_t = 1.0
+	o.vine = 2.0
+	var big_ok := OrbLook.bigs(o).size() == 3 and OrbLook.dots(o).size() == 1
+	o.frozen_t = 0.0
+	o.vine = 0.0
+	# 처치 연출: 화상이면 불씨·재가 더 나옴
+	main.particles.clear()
+	sp.death_fx(o)
+	var death_ok: bool = main.particles.size() >= 10
+	# 꾸밈 수: 1배 60, x4 30, x8부터 0, 효과 끄기 0
+	var caps := [OrbLook.cap(1.0), OrbLook.cap(4.0), OrbLook.cap(8.0)]
+	main.menu_system.set_fx_off(true)
+	caps.append(OrbLook.cap(1.0))
+	main.particles.clear()
+	o.spark_cd = 0.0
+	o.hurt(10.0, false, t)
+	sp.death_fx(o)
+	var off_ok: bool = main.particles.is_empty() and is_equal_approx(o.flash, 0.12) and o.squash_t > 0.0  # 효과 끄기: 번쩍·움찔은 정보라 남음
+	var cap_ok: bool = caps == [60, 30, 0, 0]
+	main.menu_system.set_fx_off(was)
+	main.particles.clear()
+	ok("UI-59", same_rng and flash and sparks and squashed and back and sig_ok and big_ok and death_ok and off_ok and cap_ok, "피격 그림: 게임 난수 그대로 %s, 때린 색 번쩍·움찔 %s, 불티 %s, 찌그러짐 %s·돌아옴 %s, 상태 서명 %s, 큰 그림 둘까지 %s, 처치 연출 %s, 효과 끄기 %s, 꾸밈 수 %s" % [same_rng, flash, sparks, squashed, back, sig_ok, big_ok, death_ok, off_ok, caps])
 	_clear()
 
 

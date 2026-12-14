@@ -136,6 +136,7 @@ var live_orbs: Array = []
 var sim_id := 0  # 계산 조각 번호: 조각 안에서 변하지 않는 값(오브젝트 피해 배율)을 조각마다 한 번만 계산
 var prof_on := false  # tools/perf.gd: 부분별 계산 시간 기록
 var fx_layer: Node2D  # 피해 숫자·파편 (맨 위)
+var orb_fx: Node2D  # 구체 위 움직이는 상태 꾸밈 (OrbLook.anim)
 const FX_DPS := [0.0, 0.4, 0.7, 0.9]  # Meta.fx_dps별로 피해 몫이 작은 오브젝트 효과를 옅게 하는 세기
 var fx_pick: MenuButton  # 아래 버튼 줄: 장식 줄이기·약한 공격 진하기를 각각 설정
 var popups: Array = []  # [위치, 글자, 남은 시간, 색, 큰 글씨]
@@ -438,6 +439,8 @@ func boot() -> void:
 	zones = _layer("Zones")
 	towers = _layer("Towers")
 	orbs = _layer("Orbs")
+	orb_fx = _layer("OrbFx")  # 구체 움직이는 상태 꾸밈 (불씨·물방울·거품·연기·파문·바람줄)
+	service_signals.connect_to(orb_fx.draw, field_view_system._draw_orb_fx)
 	projectiles = _layer("Projectiles")
 	# 이 셋은 main이 _sim_step에서 직접 움직인다(배속 계산용)
 	for l in [zones, orbs, projectiles]:

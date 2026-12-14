@@ -10,6 +10,7 @@ var stars := PackedVector3Array()  # 배경 점 (x, y, 밝기)
 
 var tip_orb: Node = null  # 마우스를 올린 구체 (그 구체만 체력 숫자를 보인다)
 var _pinned_orb: WeakRef
+var orb_fx_n := 0  # 지난번 OrbFx 층에 그린 구체 수
 
 
 func pinned_orb() -> Orb:
@@ -626,6 +627,24 @@ func _popup_draw_rows() -> Array:
 		kept.append(row)
 	kept.reverse()
 	return kept
+
+
+## 구체 움직이는 상태 꾸밈: 화면 안에서 OrbLook.cap()마리까지 (효과 끄기·x8부터 0). 멈춘 상태 그림은 구체 쪽(OrbLook.still)
+func _draw_orb_fx() -> void:
+	var session: BinduSession = self.session
+	orb_fx_n = 0
+	var cap := OrbLook.cap(session.game_speed)
+	if cap <= 0 or session.phase != BinduSession.Phase.WAVE:
+		return
+	var vw := session.viewport_system.view_rect().grow(30.0)
+	var t := Time.get_ticks_msec() / 1000.0
+	for o in session.live_orbs:
+		if not is_instance_valid(o) or o.hp <= 0.0 or not OrbLook.animated(o) or not vw.has_point(o.position):
+			continue
+		OrbLook.anim(session.orb_fx, o, t)
+		orb_fx_n += 1
+		if orb_fx_n >= cap:
+			break
 
 
 func _draw_fx(preview := false) -> void:

@@ -325,6 +325,7 @@ func _resolve(delta: float, preview := false) -> void:
 		if o.hp <= 0.0 and preview:
 			session.spawning_system._jam_death(o)
 			session.spawning_system.burst(o.position, o.death_color(), 10 if o.kind != Orb.Kind.BOSS else 40, 180.0)
+			session.spawning_system.death_fx(o)
 			_charge_on_kill(o)
 			_death_effects(o)
 			o.queue_free()
@@ -373,6 +374,7 @@ func _resolve(delta: float, preview := false) -> void:
 				session.progression_system._achieve("boss")
 				session.hud_system._show_toast("보스 처치! 중앙 체력 +2" + ("" if Modes.has("narrow") else ", 새로고침 +1"))
 			session.spawning_system.burst(o.position, o.death_color(), 10 if o.kind != Orb.Kind.BOSS else 40, 180.0)
+			session.spawning_system.death_fx(o)
 			session.kills += 1
 			if is_instance_valid(o.last_by) and o.last_by is Tower:
 				o.last_by.wave_kills += 1
@@ -508,6 +510,8 @@ func _update_fx(delta: float) -> void:
 		session.camera.position = session.viewport_system.center() + session.view_pan
 	session.camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * session.shake * (1.0 if Meta.shake_on and not Meta.fx_off else 0.0)
 	session.fx_layer.queue_redraw()
+	if session.orb_fx != null and (session.field_view_system.orb_fx_n > 0 or session.phase == BinduSession.Phase.WAVE):
+		session.orb_fx.queue_redraw()  # 구체 움직이는 상태 꾸밈 (OrbLook.anim, 최대 60마리)
 
 
 ## 처치 시 전투 효과만. 보상·업적과 분리해 미리보기에서도 같은 효과를 쓴다.
