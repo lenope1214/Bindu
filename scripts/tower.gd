@@ -572,6 +572,61 @@ func hit_calc() -> Dictionary:
 	return {"one": one, "metal": metal, "bh": bh, "f": f, "mk_on": mk_on, "wood": wood, "shots": shots}
 
 
+## 카드 넣기 미리보기의 예상 수치: 과녁 하나에 기본 공격만 (정보창 "기본 공격 계산/초"와 같은 식 + 치명타 기대값).
+## 추가 효과(화상 등)·조합 반응·장판·연계·발동 피해는 넣지 않는다.
+func est_stats() -> Dictionary:
+	var hc := hit_calc()
+	var one: float = hc["one"] + hc["metal"]
+	var shots: float = hc["shots"] if pattern != "wall" else 1.0
+	var iv := attack_iv()
+	var ci := crit_info()
+	var crit_k: float = 1.0 + ci[0] * (Rules.light_mul - 1.0)
+	var rn := 0.0
+	var mt := RegEx.create_from_string("\\d+").search(range_text())
+	if mt:
+		rn = float(mt.get_string())
+	return {"dps": one * shots * (1.0 / iv if iv > 0.0 else 1.0) * crit_k, "hit": one, "shots": shots,
+		"rate": 1.0 / iv if iv > 0.0 else 0.0, "crit": ci[0], "range": rn}
+
+
+## 카드를 넣었다고 치고 est_stats. 오브젝트는 그대로 되돌린다 (알림·연출 없이 숫자만 바꿨다 되돌림).
+func est_with(card: Dictionary) -> Dictionary:
+	var keep := [elements.duplicate(), order.duplicate(), eff.duplicate(), pattern, plv, mods.duplicate(), reso, pincer, trigs.duplicate()]
+	match card.get("type", ""):
+		"elem":
+			var e: int = card["e"]
+			elements[e] = mini(lv(e) + int(card.get("lv", 1)), elem_cap())
+			if not order.has(e):
+				order.append(e)
+			eff = eff_now()
+		"pat":
+			if card["id"] == pattern:
+				plv += 1
+			else:
+				pattern = card["id"]
+				plv = 1
+		"mod":
+			mods[card["id"]] = m(card["id"]) + 1
+		"link":
+			if card["id"] == "reso":
+				reso += 1
+			elif card["id"] == "pincer":
+				pincer += 1
+		"trig":
+			trigs[card["id"]] = tg(card["id"]) + 1
+	var out := est_stats()
+	elements = keep[0]
+	order = keep[1]
+	eff = keep[2]
+	pattern = keep[3]
+	plv = keep[4]
+	mods = keep[5]
+	reso = keep[6]
+	pincer = keep[7]
+	trigs = keep[8]
+	return out
+
+
 ## 치명타 [확률(0~1), 배율 글자]. 빛이 없으면 확률 0.
 func crit_info() -> Array:
 	var els: Dictionary = eff if not eff.is_empty() else elements

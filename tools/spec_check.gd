@@ -3810,6 +3810,30 @@ func _meta_misc() -> void:
 	main.phase = main.Phase.CHOOSE
 	ok("UI-25", mg == "혼불 3→4개 (하나 피해 73→72%) · 공격방식 보정 x1.06" and mg2 == "없음 → 탄 2개" and rings_off and rings_back and pv_ok, "넣기 설명 한 줄 합치기 '%s', 둘레 끔 %s/%s" % [mg, rings_off, rings_back])
 
+	# 카드 넣기 상승분 그림: 예상 DPS 전후, 넣었다 치고 계산한 뒤 오브젝트는 그대로, 간략=바뀐 것 배지, 자세히=모든 수치 줄+계산식
+	var gt := _tower(main.viewport_system.center() + Vector2(160, 40), Elem.FIRE, 1)
+	var g_card := {"type": "pat", "id": gt.pattern}
+	var g0 := gt.est_stats()
+	var g1 := gt.est_with(g_card)
+	var g_light := gt.est_with({"type": "elem", "e": Elem.LIGHT, "lv": 1})
+	var g_back := gt.est_stats()
+	var g_same: bool = is_equal_approx(g_back["dps"], g0["dps"]) and gt.plv == 1 and not gt.elements.has(Elem.LIGHT) and gt.order.size() == 1
+	var g_pv: Array = gt.preview(g_card)
+	var g_detail_was := Meta.card_detail
+	Meta.card_detail = false
+	var g_vis: Dictionary = main.field_view_system._place_vis(gt, g_card, g_pv[0])
+	var g_badges: Array = main.field_view_system._pv_badges(g_vis)
+	var g_h: float = main.field_view_system._place_vis_size(g_vis).y
+	Meta.card_detail = true
+	var g_vis_d: Dictionary = main.field_view_system._place_vis(gt, g_card, g_pv[0])
+	var g_hd: float = main.field_view_system._place_vis_size(g_vis_d).y
+	Meta.card_detail = g_detail_was
+	var g_badge_ok: bool = not g_badges.is_empty() and g_badges[0]["up"] and str(g_badges[0]["txt"]).ends_with("%")
+	ok("UI-60", g1["dps"] > g0["dps"] and g_light["crit"] > 0.0 and g_same and not g_vis["detail"] and g_vis_d["detail"] and g_badge_ok \
+			and g_vis_d["all_rows"].size() > g_vis["rows"].size() and g_hd > g_h and str(g_vis_d["formula"]).begins_with("한 발"),
+		"예상 DPS %.1f→%.1f · 빛 치명 %.2f · 되돌림 %s · 배지 %s · 줄 %d/%d · 높이 %.0f/%.0f" % [g0["dps"], g1["dps"], g_light["crit"], g_same, g_badges, g_vis["rows"].size(), g_vis_d["all_rows"].size(), g_h, g_hd])
+	gt.free()
+
 	# 오브젝트 정보창: 기본은 피해·공격 속도·치명타 숫자만, 자세히에만 주변 둘레
 	_fresh(3)
 	var tp := _tower(main.viewport_system.center() + Vector2(0, -150), Elem.SOUL, 3)

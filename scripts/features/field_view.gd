@@ -1025,7 +1025,7 @@ func _draw() -> void:
 				var ns := Share.new_sites(target.eff_now(), session.picked["e"])
 				if not ns.is_empty():
 					lines.append("새 자리: " + " · ".join(ns))
-			place_note = {"t": target, "lines": lines, "col": tcol, "fs": 16, "refuse": false}
+			place_note = {"t": target, "lines": lines, "col": tcol, "fs": 16, "refuse": false, "vis": _place_vis(target, session.picked, pv[0])}
 		elif is_elem:
 			var at := mpos.clamp(session.combat_system.field_rect().position, session.combat_system.field_rect().end)  # 실제로 놓일 자리
 			session.draw_circle(at, Tower.RADIUS, Color(col, 0.4))
@@ -1137,6 +1137,9 @@ func _draw_place_note(ci: CanvasItem) -> void:
 		wrapped.append_array(session.onboarding_system._wrap_words(line, max_width, fs).split("\n"))
 	lines = wrapped
 	var o := target.position
+	var vis: Dictionary = place_note.get("vis", {})
+	if not vis.is_empty():
+		lines = PackedStringArray()
 	if place_note["refuse"]:
 		ci.draw_arc(o, Tower.RADIUS + 8.0, 0, TAU, 32, col, 3.0)
 		var xr := Tower.RADIUS * 0.8
@@ -1149,8 +1152,10 @@ func _draw_place_note(ci: CanvasItem) -> void:
 	for txt in lines:
 		w = maxf(w, session.ui_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var sz := Vector2(w + 16.0, lh * lines.size() + 8.0)
+	if not vis.is_empty():
+		sz = _place_vis_size(vis)
 	var vr := session.viewport_system.view_rect()
-	var lo := vr.position + Vector2(8.0, 44.0)
+	var lo := Vector2(vr.position.x + 8.0, _pv_top() if not vis.is_empty() else vr.position.y + 44.0)
 	var hi := Vector2(_right_limit() - sz.x, vr.end.y - 76.0 - sz.y).max(lo)
 	var gap := Tower.RADIUS + 12.0
 	var cands: Array = []
@@ -1190,12 +1195,446 @@ func _draw_place_note(ci: CanvasItem) -> void:
 	if near.distance_to(o) > gap + 20.0:
 		# 떨어진 자리면 오브젝트까지 가는 가는 선
 		ci.draw_line(o + (near - o).normalized() * (Tower.RADIUS + 9.0), near, Color(col, 0.5), 1.5)
+	if not vis.is_empty():
+		_draw_place_vis(ci, best, vis, col)
+		return
 	ci.draw_rect(best, Color(0.03, 0.03, 0.06, 0.85))
 	ci.draw_rect(best, Color(col, 0.6), false, 1.5)
 	for i in lines.size():
 		var txt := lines[i]
 		var c2: Color = col if i == 0 or txt.begins_with("조합") else Color(1, 1, 1, 0.9)
 		ci.draw_string(session.ui_font, best.position + Vector2(8.0, 2.0 + fs + i * lh), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c2)
+
+
+# ---------------- 카드 넣기 미리보기 (상승분 그림) ----------------
+## 예상 DPS 큰 숫자 + 항목별 전후 막대(늘어난 몫 초록, 줄어든 몫 빨강) + 변화 칩. 글 대신 한눈에.
+const PV_UP := Color(0.45, 0.95, 0.55)
+const PV_DOWN := Color(1.0, 0.42, 0.4)
+const PV_DIM := Color(1, 1, 1, 0.55)
+
+
+## 미리보기 그림에 쓸 내용: 머리 줄·예상 DPS 전후·항목 줄·칩.
+func _place_vis(t: Tower, card: Dictionary, pv: PackedStringArray) -> Dictionary:
+	var a := t.est_stats()
+	var b := t.est_with(card)
+	var col: Color = session.cards_system._card_color(card)
+	var icon := ""
+	var head := pv[0] if not pv.is_empty() else ""
+	var note := ""
+	var chips: Array = []
+	var rows: Array = []
+	match card["type"]:
+		"elem":
+			var e: int = card["e"]
+			icon = "e:%d" % e
+			if t.elements.has(e):
+				var to := mini(t.lv(e) + int(card["lv"]), Tower.elem_cap())
+				head = "%s Lv%d → Lv%d" % [Elem.NAMES[e], t.lv(e), to]
+				chips.append(["e:%d" % e, "%s 강해짐 Lv%d→%d" % [Elem.rider_name(e), t.lv(e), to], Elem.COLORS[e]])
+			else:
+				head = "%s 더하기" % Elem.NAMES[e]
+				chips.append(["e:%d" % e, Elem.rider_name(e), Elem.COLORS[e]])
+		"pat":
+			icon = "p:" + str(card["id"])
+		"mod":
+			icon = "k:mod"
+			head = ("%s %d → %d" % [Pat.MODS[card["id"]]["name"], t.m(card["id"]), t.m(card["id"]) + 1]) if t.m(card["id"]) > 0 else "%s 더하기" % Pat.MODS[card["id"]]["name"]
+			if t.m(card["id"]) > 0:
+				var before := t.mod_effect(card["id"])
+				t.mods[card["id"]] = t.m(card["id"]) + 1
+				var after := t.mod_effect(card["id"])
+				t.mods[card["id"]] -= 1
+				_pv_text_row(rows, before, after, chips)
+			else:
+				note = Pat.mdesc(card["id"])
+		"link":
+			icon = "k:link"
+			var n := t.link_lv(card["id"])
+			if n > 0:
+				rows.append(_pv_num_row("k:link", Tower.LINK_POWER[card["id"]], Tower.link_value(card["id"], n), Tower.link_value(card["id"], n + 1)))
+			else:
+				note = Pat.ldesc(card["id"])
+		"trig":
+			icon = "k:trig"
+			var n := t.tg(card["id"])
+			if n > 0:
+				_pv_text_row(rows, Tower.trig_value(card["id"], n), Tower.trig_value(card["id"], n + 1), chips)
+			else:
+				note = Pat.tdesc(card["id"])
+	# 바뀐 수치만 (같으면 줄을 만들지 않는다)
+	var stat_rows: Array = [
+		["dmg", "한 발 피해", a["hit"], b["hit"], ""],
+		["i:cards", "발 수", a["shots"], b["shots"], "발"],
+		["rate", "1초에", a["rate"], b["rate"], "번"],
+		["e:%d" % Elem.LIGHT, "치명타", a["crit"] * 100.0, b["crit"] * 100.0, "%"],
+		["range", "사거리", a["range"], b["range"], ""],
+	]
+	var out_rows: Array = []  # 간략: 바뀐 것만
+	var all_rows: Array = []  # 자세히: 모든 수치 (안 바뀐 것은 흐리게)
+	for r in stat_rows:
+		var row := {"icon": r[0], "label": r[1], "a": r[2], "b": r[3], "unit": r[4]}
+		if absf(r[3] - r[2]) > maxf(0.005, absf(r[2]) * 0.004):
+			out_rows.append(row)
+		elif r[1] == "치명타" and r[2] <= 0.0:
+			continue  # 빛 없는 오브젝트의 치명타 0%는 자세히에도 안 보임
+		else:
+			row["same"] = true
+		all_rows.append(row)
+	out_rows.append_array(rows)
+	all_rows.append_array(rows)
+	var desc := PackedStringArray()
+	for i in range(1, pv.size()):
+		var ln := pv[i]
+		# 막대 줄·칩과 겹치는 글은 뺀다 (피해 배율·조합·새 자리·상성 줄은 위에서 그림으로)
+		if ln.begins_with("피해 x") or ln.begins_with("조합") or ln.begins_with("새 자리") or ln.begins_with("없음 →") or ln.contains("▲강") or ln.contains("∿약"):
+			continue
+		desc.append(ln)
+	if card["type"] == "elem":
+		for r in Elem.new_reactions(t.eff_now(), card["e"]):
+			chips.append(["rx", "조합 " + str(r["name"]), r["color"]])
+			desc.append("조합 %s: %s" % [r["name"], r["desc"]])
+		for site in Share.new_sites(t.eff_now(), card["e"]):
+			chips.append(["trait", site, Color(0.75, 0.85, 1.0)])
+	if note != "" and not desc.has(note):
+		desc.append(note)
+	var crit_k: float = 1.0 + b["crit"] * (Rules.light_mul - 1.0)
+	var formula := "한 발 %s × %s발 × 1초에 %s번" % [_pv_num(b["hit"]), _pv_num(b["shots"]), _pv_num(b["rate"])] if b["rate"] > 0.0 else "초당 %s × %s발 (계속 뿜음)" % [_pv_num(b["hit"]), _pv_num(b["shots"])]
+	if b["crit"] > 0.0:
+		formula += " × 치명 %s" % _pv_num(crit_k)
+	return {"icon": icon, "head": head, "col": col, "dps": [a["dps"], b["dps"]], "rows": out_rows, "all_rows": all_rows, "chips": chips,
+		"desc": desc, "formula": formula, "note": note, "detail": Meta.card_detail or Input.is_key_pressed(KEY_SHIFT)}
+
+
+## 숫자 하나만 다른 두 글이면 막대 줄로, 아니면 "앞→뒤" 칩으로.
+func _pv_text_row(rows: Array, before: String, after: String, chips: Array) -> void:
+	var re := RegEx.create_from_string("-?\\d+(?:\\.\\d+)?")
+	var ma := re.search_all(before)
+	var mb := re.search_all(after)
+	if ma.size() == mb.size() and not ma.is_empty() and re.sub(before, "#", true) == re.sub(after, "#", true):
+		var diff := -1
+		for i in ma.size():
+			if ma[i].get_string() != mb[i].get_string():
+				if diff >= 0:
+					diff = -2
+					break
+				diff = i
+		if diff >= 0:
+			var label := before.substr(0, ma[diff].get_start()).get_slice(" · ", before.substr(0, ma[diff].get_start()).get_slice_count(" · ") - 1)
+			var pre := ""
+			if label.ends_with("x"):
+				label = label.trim_suffix("x")
+				pre = "x"
+			var unit := after.substr(mb[diff].get_end()).get_slice(" ", 0).get_slice("·", 0).get_slice(")", 0)
+			rows.append({"icon": "k:" + ("trig" if pre == "" else "mod"), "label": label.strip_edges(), "a": float(ma[diff].get_string()), "b": float(mb[diff].get_string()), "unit": unit, "pre": pre})
+			return
+	chips.append(["k:mod", Tower.arrow_merge(before, after), Color(1, 0.9, 0.6)])
+
+
+func _pv_num_row(icon: String, label: String, before: String, after: String) -> Dictionary:
+	var re := RegEx.create_from_string("-?\\d+(?:\\.\\d+)?")
+	var ma := re.search(before)
+	var mb := re.search(after)
+	return {"icon": icon, "label": label, "a": float(ma.get_string()) if ma else 0.0, "b": float(mb.get_string()) if mb else 0.0, "unit": "%" if after.ends_with("%") else "", "pre": "+" if after.begins_with("+") else ""}
+
+
+func _pv_k() -> float:
+	return Meta.fs(14) / 14.0
+
+
+func _pv_w() -> float:
+	return 300.0 * _pv_k()
+
+
+func _pv_chip_lines(vis: Dictionary, w: float) -> Array:
+	var k := _pv_k()
+	var lines_out: Array = [[]]
+	var x := 0.0
+	for c in vis["chips"]:
+		var cw: float = 30.0 * k + session.ui_font.get_string_size(_pv_chip_text(c), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12)).x
+		cw = minf(cw, w)
+		if x > 0.0 and x + cw > w:
+			lines_out.append([])
+			x = 0.0
+		lines_out[-1].append([c, cw])
+		x += cw + 6.0
+	return lines_out if not vis["chips"].is_empty() else []
+
+
+## 칩 글: 새로 생기는 것은 "+ 이름", 바뀌는 것은 그대로.
+static func _pv_chip_text(c: Array) -> String:
+	var txt := str(c[1])
+	return txt if c[0] == "k:mod" or txt.contains("→") else "+ " + txt
+
+
+func _place_vis_size(vis: Dictionary) -> Vector2:
+	var k := _pv_k()
+	var w := _pv_w() * ((1.6 if Meta.phone() else 1.2) if vis["detail"] else 1.0)
+	var h := 34.0 * k  # 머리 줄
+	h += 64.0 * k  # 예상 DPS
+	if vis["detail"]:
+		h += 20.0 * k + vis["all_rows"].size() * 24.0 * k + 6.0 * k
+		h += _pv_chip_lines(vis, w - 20.0 * k).size() * 28.0 * k
+		# 화면 높이에 안 들어가면 설명 글 줄을 줄인다 (폰에서 새 속성 설명이 길어 위 점수 줄을 덮던 것)
+		var lh := Meta.fs(12) + 4.0
+		var room := session.viewport_system.view_rect().end.y - 76.0 - _pv_top() - (h + 10.0 * k + 26.0 * k)
+		var n := mini(_pv_desc(vis, w).size(), maxi(0, floori(room / lh)))
+		vis["desc_n"] = n
+		h += n * lh + 10.0 * k
+	else:
+		h += _pv_badge_lines(vis, w - 20.0 * k).size() * 30.0 * k
+		h += _pv_simple_note(vis, w).size() * (Meta.fs(12) + 4.0) + (6.0 * k if vis["rows"].is_empty() and vis["note"] != "" else 0.0)
+	h += 26.0 * k  # 기준 안내·자세히 안내
+	return Vector2(w, h)
+
+
+## 간략: 처음 넣는 강화·연계·발동은 숫자 변화가 없으니 한 줄 설명(두 줄까지)만.
+func _pv_simple_note(vis: Dictionary, w: float) -> PackedStringArray:
+	if vis["note"] == "" or not vis["rows"].is_empty():
+		return PackedStringArray()
+	var ls := session.onboarding_system._wrap_words(str(vis["note"]), w - 20.0 * _pv_k(), Meta.fs(12)).split("\n")
+	return ls.slice(0, 2)
+
+
+## 그림 상자 윗끝: 위쪽 점수 줄(HUD) 아래 (폰은 글자가 커 점수 줄이 두 줄로 내려온다).
+func _pv_top() -> float:
+	var top := session.viewport_system.view_rect().position.y + 44.0
+	if is_instance_valid(session.hud) and session.hud.is_visible_in_tree():
+		var to_world := session.get_canvas_transform().affine_inverse() * session.ui_root.get_global_transform()
+		top = maxf(top, (to_world * session.hud.get_rect()).end.y + 6.0)
+	return top
+
+
+func _pv_desc(vis: Dictionary, w: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	for d: String in vis["desc"]:
+		out.append_array(session.onboarding_system._wrap_words(d, w - 20.0 * _pv_k(), Meta.fs(12)).split("\n"))
+	return out
+
+
+## 간략: 바뀐 수치마다 그림 + ▲/▼ 비율 배지, 그 뒤에 새로 생기는 것 칩. [[배지, 폭], ...] 줄 목록.
+func _pv_badges(vis: Dictionary) -> Array:
+	var out: Array = []
+	for r in vis["rows"]:
+		var a: float = r["a"]
+		var b: float = r["b"]
+		var up := b >= a
+		var txt := ""
+		if r["unit"] == "%" or absf(a) < 0.0001:
+			txt = ("+" if up else "-") + _pv_num(absf(b - a)) + r["unit"]
+		else:
+			txt = "%d%%" % roundi(absf(b / a - 1.0) * 100.0) if absf(b / a - 1.0) >= 0.01 else "%.1f%%" % (absf(b / a - 1.0) * 100.0)
+		out.append({"icon": r["icon"], "txt": txt, "up": up, "arrow": true})
+	for c in vis["chips"]:
+		out.append({"icon": c[0], "txt": _pv_chip_text(c), "col": c[2], "arrow": false})
+	return out
+
+
+func _pv_badge_w(bd: Dictionary) -> float:
+	var k := _pv_k()
+	return 32.0 * k + (12.0 * k if bd["arrow"] else 0.0) + session.ui_font.get_string_size(bd["txt"], HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(13)).x
+
+
+func _pv_badge_lines(vis: Dictionary, w: float) -> Array:
+	var lines_out: Array = []
+	var x := INF
+	for bd in _pv_badges(vis):
+		var bw := minf(_pv_badge_w(bd), w)
+		if x + bw > w:
+			lines_out.append([])
+			x = 0.0
+		lines_out[-1].append([bd, bw])
+		x += bw + 6.0
+	return lines_out
+
+
+static func _pv_num(v: float) -> String:
+	if absf(v) >= 100.0:
+		return str(roundi(v))
+	if absf(v) >= 10.0:
+		return ("%.1f" % v).trim_suffix(".0")
+	return ("%.2f" % v).trim_suffix("0").trim_suffix(".0")
+
+
+## 전후 막대: 앞 값까지 옅은 색, 늘어난 몫은 초록(빛남), 줄어든 몫은 빨강 빗금.
+func _pv_bar(ci: CanvasItem, r: Rect2, a: float, b: float, col: Color) -> void:
+	_pv_rect(ci, r, Color(1, 1, 1, 0.07))
+	var top := maxf(maxf(a, b), 0.0001)
+	var lo := clampf(minf(a, b) / top, 0.0, 1.0)
+	if lo > 0.0:
+		_pv_rect(ci, Rect2(r.position, Vector2(r.size.x * lo, r.size.y)), Color(col, 0.55))
+	if absf(b - a) <= 0.0:
+		return
+	var seg := Rect2(r.position + Vector2(r.size.x * lo, 0), Vector2(r.size.x * (1.0 - lo), r.size.y))
+	if b > a:
+		ci.draw_rect(seg.grow(2.0), Color(PV_UP, 0.18))
+		ci.draw_rect(seg, PV_UP)
+	else:
+		ci.draw_rect(seg, Color(PV_DOWN, 0.25))
+		var x := seg.position.x
+		while x < seg.end.x:
+			ci.draw_line(Vector2(x, seg.end.y), Vector2(minf(x + seg.size.y, seg.end.x), seg.position.y), Color(PV_DOWN, 0.85), 1.5)
+			x += 5.0
+	if lo > 0.0:
+		ci.draw_line(Vector2(seg.position.x, r.position.y - 2), Vector2(seg.position.x, r.end.y + 2), Color(1, 1, 1, 0.9), 1.5)
+
+
+func _pv_rect(ci: CanvasItem, r: Rect2, c: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(int(minf(r.size.y / 2.0, 6.0)))
+	ci.draw_style_box(sb, r)
+
+
+## 변화 칩 (+0.13 / -8%). 크기를 돌려준다.
+func _pv_chip(ci: CanvasItem, at: Vector2, txt: String, up: bool, fs: int, right := true) -> float:
+	var w := session.ui_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 12.0
+	var h := fs + 6.0
+	var p := at - Vector2(w if right else 0.0, h / 2.0)
+	var c := PV_UP if up else PV_DOWN
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(c, 0.18)
+	sb.border_color = Color(c, 0.6)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(int(h / 2.0))
+	ci.draw_style_box(sb, Rect2(p, Vector2(w, h)))
+	ci.draw_string(session.ui_font, p + Vector2(6.0, h / 2.0 + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c.lightened(0.25))
+	return w
+
+
+func _pv_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -> void:
+	if id.begins_with("e:"):
+		Glyph.elem(ci, int(id.substr(2)), c, s)
+	elif id.begins_with("k:"):
+		Glyph.kind(ci, id.substr(2), c, s, col)
+	elif id.begins_with("i:"):
+		Icons.draw(ci, id.substr(2), c, s, col)
+	elif id.begins_with("p:"):
+		Glyph.pat(ci, id.substr(2), c, s, col)
+	elif id != "":
+		Glyph.ui(ci, id, c, s, col)
+
+
+func _draw_place_vis(ci: CanvasItem, box: Rect2, vis: Dictionary, col: Color) -> void:
+	var k := _pv_k()
+	var font: Font = session.ui_font
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.035, 0.04, 0.07, 0.93)
+	sb.border_color = Color(col, 0.55)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	ci.draw_style_box(sb, box)
+	var x0 := box.position.x + 10.0 * k
+	var x1 := box.end.x - 10.0 * k
+	var y := box.position.y + 8.0 * k
+	# 머리 줄: 카드 그림 + 무엇이 바뀌나
+	_pv_icon(ci, vis["icon"], Vector2(x0 + 8.0 * k, y + 11.0 * k), 8.0 * k, col)
+	ci.draw_string(font, Vector2(x0 + 22.0 * k, y + 16.0 * k), vis["head"], HORIZONTAL_ALIGNMENT_LEFT, x1 - x0 - 22.0 * k, Meta.fs(14), col.lightened(0.3))
+	y += 28.0 * k
+	ci.draw_line(Vector2(x0, y), Vector2(x1, y), Color(1, 1, 1, 0.08), 1.0)
+	y += 6.0 * k
+	# 예상 DPS: 큰 숫자 + 앞 값 + 변화 % 칩 + 굵은 전후 막대
+	var da: float = vis["dps"][0]
+	var db: float = vis["dps"][1]
+	ci.draw_string(font, Vector2(x0, y + 12.0 * k), "예상 DPS", HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(11), PV_DIM)
+	var big := _pv_num(db)
+	var bfs := Meta.fs(28)
+	ci.draw_string(font, Vector2(x0, y + 40.0 * k), big, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Color.WHITE)
+	var bw := font.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
+	ci.draw_string(font, Vector2(x0 + bw + 8.0 * k, y + 40.0 * k), "← " + _pv_num(da), HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(13), PV_DIM)
+	var pc := (db / da - 1.0) * 100.0 if da > 0.0001 else 0.0
+	if absf(db - da) > 0.0001:
+		var ptxt := ("%+d%%" % roundi(pc)) if absf(pc) >= 1.0 else ("%+.1f%%" % pc)
+		_pv_chip(ci, Vector2(x1, y + 32.0 * k), ptxt, db >= da, Meta.fs(15))
+	else:
+		var same := "직접 피해 그대로"
+		var sw := font.get_string_size(same, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12)).x
+		ci.draw_string(font, Vector2(x1 - sw, y + 37.0 * k), same, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12), PV_DIM)
+	_pv_bar(ci, Rect2(x0, y + 48.0 * k, x1 - x0, 8.0 * k), da, db, Color(1, 0.75, 0.4))
+	y += 64.0 * k
+	if not vis["detail"]:
+		# 간략: 그림 + ▲비율 배지 한두 줄, 새로 생기는 것 칩
+		for line in _pv_badge_lines(vis, x1 - x0):
+			var cx := x0
+			for item in line:
+				var bd: Dictionary = item[0]
+				var w: float = item[1]
+				var cc: Color = (PV_UP if bd["up"] else PV_DOWN) if bd["arrow"] else bd["col"]
+				var csb := StyleBoxFlat.new()
+				csb.bg_color = Color(cc, 0.14)
+				csb.border_color = Color(cc, 0.5)
+				csb.set_border_width_all(1)
+				csb.set_corner_radius_all(int(12.0 * k))
+				ci.draw_style_box(csb, Rect2(cx, y, w, 24.0 * k))
+				var ic: Color = Color(1, 0.85, 0.5) if bd["icon"] == "dmg" else (Color(0.6, 0.9, 1.0) if bd["icon"] == "rate" else cc)
+				_pv_icon(ci, bd["icon"], Vector2(cx + 13.0 * k, y + 12.0 * k), 7.0 * k, ic)
+				var tx := cx + 24.0 * k
+				if bd["arrow"]:
+					var ay := y + 12.0 * k
+					var s := 4.5 * k
+					var tri := PackedVector2Array([Vector2(tx + s, ay - s), Vector2(tx + 2 * s, ay + s * 0.8), Vector2(tx, ay + s * 0.8)]) if bd["up"] else PackedVector2Array([Vector2(tx + s, ay + s), Vector2(tx + 2 * s, ay - s * 0.8), Vector2(tx, ay - s * 0.8)])
+					ci.draw_colored_polygon(tri, cc)
+					tx += 12.0 * k
+				ci.draw_string(font, Vector2(tx, y + 12.0 * k + Meta.fs(13) * 0.36), bd["txt"], HORIZONTAL_ALIGNMENT_LEFT, maxf(8.0, w - (tx - cx) - 2.0), Meta.fs(13), cc.lightened(0.35))
+				cx += w + 6.0
+			y += 30.0 * k
+		for ln in _pv_simple_note(vis, box.size.x):
+			ci.draw_string(font, Vector2(x0, y + Meta.fs(12)), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12), Color(1, 1, 1, 0.75))
+			y += Meta.fs(12) + 4.0
+		var hint := "카드 [자세히]를 켜면 수치·설명" if session.touch_ui or Meta.phone() else "Shift: 수치·설명 자세히"
+		ci.draw_string(font, Vector2(x0, box.end.y - 7.0 * k), hint, HORIZONTAL_ALIGNMENT_LEFT, x1 - x0, Meta.fs(11), Color(1, 1, 1, 0.42))
+		return
+	# 자세히: 계산식 → 모든 수치 줄(전후 막대·앞→뒤·변화 칩) → 칩 → 설명 글
+	ci.draw_string(font, Vector2(x0, y + 12.0 * k), "= " + str(vis["formula"]), HORIZONTAL_ALIGNMENT_LEFT, x1 - x0, Meta.fs(11), Color(1, 0.85, 0.55, 0.75))
+	y += 20.0 * k
+	var fs := Meta.fs(12)
+	var lab_w := 70.0 * k
+	var val_w := 84.0 * k
+	var chip_w := 52.0 * k
+	for r in vis["all_rows"]:
+		var cy := y + 12.0 * k
+		var same: bool = r.get("same", false)
+		var up: bool = r["b"] >= r["a"]
+		var rc: Color = Color(1, 0.85, 0.5) if r["icon"] == "dmg" else (Color(0.6, 0.9, 1.0) if r["icon"] == "rate" else Color(0.85, 0.9, 1.0))
+		if same:
+			rc = Color(rc, 0.45)
+		_pv_icon(ci, r["icon"], Vector2(x0 + 7.0 * k, cy), 6.5 * k, rc)
+		ci.draw_string(font, Vector2(x0 + 18.0 * k, cy + fs * 0.36), r["label"], HORIZONTAL_ALIGNMENT_LEFT, lab_w - 4.0, fs, Color(1, 1, 1, 0.45 if same else 0.8))
+		var bx := x0 + 18.0 * k + lab_w
+		var bar_w := x1 - bx - val_w - chip_w - 8.0 * k
+		_pv_bar(ci, Rect2(bx, cy - 3.5 * k, bar_w, 7.0 * k), absf(r["a"]), absf(r["b"]), rc)
+		var pre: String = r.get("pre", "")
+		var unit: String = r["unit"]
+		var vtxt := (pre + _pv_num(r["b"]) + unit) if same else "%s%s→%s%s" % [pre, _pv_num(r["a"]), _pv_num(r["b"]), unit]
+		ci.draw_string(font, Vector2(bx + bar_w + 6.0 * k, cy + fs * 0.36), vtxt, HORIZONTAL_ALIGNMENT_LEFT, val_w, fs, Color(1, 1, 1, 0.45 if same else 0.9))
+		if same:
+			var gw := font.get_string_size("그대로", HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(11)).x
+			ci.draw_string(font, Vector2(x1 - gw, cy + Meta.fs(11) * 0.36), "그대로", HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(11), Color(1, 1, 1, 0.35))
+		else:
+			var d: float = r["b"] - r["a"]
+			_pv_chip(ci, Vector2(x1, cy), ("+" if d >= 0.0 else "-") + _pv_num(absf(d)) + ("%" if unit == "%" else ""), up, Meta.fs(11))
+		y += 24.0 * k
+	y += 6.0 * k
+	for line in _pv_chip_lines(vis, x1 - x0):
+		var cx := x0
+		for item in line:
+			var c: Array = item[0]
+			var cw: float = item[1]
+			var cc: Color = c[2]
+			var csb := StyleBoxFlat.new()
+			csb.bg_color = Color(cc, 0.14)
+			csb.border_color = Color(cc, 0.5)
+			csb.set_border_width_all(1)
+			csb.set_corner_radius_all(int(11.0 * k))
+			ci.draw_style_box(csb, Rect2(cx, y, cw, 22.0 * k))
+			_pv_icon(ci, c[0], Vector2(cx + 12.0 * k, y + 11.0 * k), 6.5 * k, cc)
+			ci.draw_string(font, Vector2(cx + 23.0 * k, y + 11.0 * k + Meta.fs(12) * 0.36), _pv_chip_text(c), HORIZONTAL_ALIGNMENT_LEFT, cw - 26.0 * k, Meta.fs(12), cc.lightened(0.35))
+			cx += cw + 6.0
+		y += 28.0 * k
+	var desc_lines := _pv_desc(vis, box.size.x)
+	for ln in desc_lines.slice(0, int(vis.get("desc_n", desc_lines.size()))):
+		ci.draw_string(font, Vector2(x0, y + Meta.fs(12)), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, Meta.fs(12), Color(1, 1, 1, 0.75))
+		y += Meta.fs(12) + 4.0
+	ci.draw_string(font, Vector2(x0, box.end.y - 7.0 * k), "예상 DPS: 과녁 하나·기본 공격만 (추가 효과·조합 빼고)", HORIZONTAL_ALIGNMENT_LEFT, x1 - x0, Meta.fs(11), Color(1, 1, 1, 0.38))
 
 
 ## 회랑 맵: 길(띠)·끝의 문·구체가 오는 쪽 화살표.
