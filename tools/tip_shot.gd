@@ -54,6 +54,13 @@ func _initialize():
 			main.wave_time = 30.0
 			for t in main.towers.get_children():
 				t.dealt = 900.0 + 400.0 * t.get_index()
+			# 정보창 피해 출처(UI-58)가 보이게 판 누적 출처를 채움
+			planet.run_src = {"pat:wisp": 5200.0, "elem:soul": 8400.0, "share:soul": 1300.0, "elem:star": 2100.0, "elem:light": 1500.0,
+					"mod:dice": 2600.0, "etc:crowd": 900.0}
+			var rk := 3100.0
+			for rx in planet.reactions():
+				planet.run_src["rx:" + str(rx["id"])] = rk
+				rk *= 0.45
 			main.abilities_system._skills_new_run(1)
 			main.cards_system._open_choose()
 			main.cards_system._set_cards_hidden(true),
@@ -63,8 +70,17 @@ func _initialize():
 		func(): _snap("tip_basic"); _detail(true),
 		func(): _touch(),
 		func(): _touch(),
-		func(): _snap("tip_detail"); _detail(false),
+		func(): _snap("tip_detail"); _scroll_src(),
+		func(): _touch(),
+		func(): _snap("tip_detail_src"); _detail(false),
 	]
+
+
+## 자세히 맨 위 피해 출처 줄(UI-58)이 보이게 정보창을 굴림
+func _scroll_src() -> void:
+	var dock = main.card_dock
+	dock.scroll.scroll_vertical = int(dock.pic.detail_btn_rect().position.y)
+	_detail(true)
 
 
 func _hover() -> void:

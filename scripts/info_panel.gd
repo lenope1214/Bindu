@@ -30,6 +30,10 @@ var t := 0.0
 var _w := 300.0
 var preview_visible := false  # 공격 예시는 명시적으로 펼칠 때만 실행한다.
 var preview_height_limit := -1.0
+var _src_cache: Array = []  # 피해 출처 묶음 (src_groups), 0.5초마다 다시 계산
+var _src_total := 0.0
+var _src_at := -1000
+var _src_of: Tower = null
 
 
 func _init(main) -> void:
@@ -122,6 +126,129 @@ func support_h() -> float:
 	return 22.0 if is_instance_valid(tower) and game.hud_system.support_summary(tower) != "" else 0.0
 
 
+# ---------------- 피해 출처 (속성별 몫) ----------------
+
+const SRC_COLS := {"pat": Color(0.92, 0.94, 1.0), "mod": Color(1, 0.85, 0.45), "rx": Color(1, 0.62, 0.32),
+		"link": Color(0.55, 0.85, 1.0), "trig": Color(1, 0.6, 0.85), "etc": Color(0.7, 0.72, 0.78)}
+const SRC_NAMES := {"pat": "기본 공격", "mod": "강화", "rx": "반응", "link": "연계", "trig": "발동", "etc": "기타"}
+const SRC_BASIC_H := 44.0  # 기본: 색 막대 + 칩 한 줄
+const SRC_ROW_H := 22.0  # 자세히: 묶음 한 줄
+const SRC_KID_H := 18.0  # 자세히: 묶음 안 항목 한 줄
+const SRC_MIN := 0.001  # 전체의 0.1% 아래는 빼고 그림
+
+
+## 출처 키 → 묶음 [묶음 id, 이름, 그림 id, 색, 항목 이름]. 속성 피해·속성 특징은 그 속성 묶음,
+## 강화·반응·연계·발동은 종류별 묶음(안에 하나하나), 기본 공격(공격방식 몫)은 따로.
+static func src_group_of(key: String) -> Array:
+	var p := key.split(":")
+	var kind := p[0] if p.size() == 2 else "etc"
+	var id := p[1] if p.size() == 2 else key
+	var item: String = BinduSession.src_name(key)
+	if kind in ["elem", "share", "trait"]:
+		var i := Patch.ELEM_KEYS.find(id)
+		if i >= 0:
+			var e: int = Elem.ALL[i]
+			return ["e:%d" % e, Elem.NAMES[e], "e:%d" % e, Elem.COLORS[e], "속성 피해" if kind == "elem" else item]
+		kind = "etc"
+	if kind == "pat":
+		return ["pat", SRC_NAMES["pat"], "p:" + id, SRC_COLS["pat"], item]
+	if not SRC_COLS.has(kind):
+		kind = "etc"
+	return [kind, SRC_NAMES[kind], "k:" + ("perk" if kind == "etc" else kind), SRC_COLS[kind], item]
+
+
+## 출처별 피해(Tower.breakdown·all_src 모양) → 묶음 목록, 큰 것부터.
+## 묶음: {id, name, icon, col, val, kids: [[항목 이름, 피해]...] (큰 것부터)}
+static func src_groups(b: Dictionary) -> Array:
+	var total := 0.0
+	for k in b:
+		total += maxf(float(b[k]), 0.0)
+	if total <= 0.0:
+		return []
+	var by := {}
+	for k in b:
+		var v := float(b[k])
+		if v <= total * SRC_MIN:
+			continue
+		var g := src_group_of(str(k))
+		if not by.has(g[0]):
+			by[g[0]] = {"id": g[0], "name": g[1], "icon": g[2], "col": g[3], "val": 0.0, "kids": []}
+		by[g[0]]["val"] += v
+		var kids: Array = by[g[0]]["kids"]
+		var found := false
+		for kd in kids:
+			if kd[0] == g[4]:
+				kd[1] += v
+				found = true
+		if not found:
+			kids.append([g[4], v])
+	var out := by.values()
+	for g in out:
+		g["kids"].sort_custom(func(a, c): return a[1] > c[1])
+	out.sort_custom(func(a, c): return a["val"] > c["val"])
+	return out
+
+
+## 묶음 안 항목을 따로 줄로 펼칠지: 둘 이상일 때 (하나면 묶음 줄 이름에 붙인다: "강화 · 분열").
+static func src_kids_shown(g: Dictionary) -> bool:
+	return g["kids"].size() > 1
+
+
+## 묶음 줄 이름. 속성·기본 공격 말고 항목이 하나면 "강화 · 분열"처럼 무엇인지 붙인다.
+static func src_row_name(g: Dictionary) -> String:
+	var kids: Array = g["kids"]
+	if kids.size() == 1 and g["id"] == "etc":
+		return kids[0][0]
+	if kids.size() == 1 and g["id"] != "pat" and not str(g["id"]).begins_with("e:"):
+		return "%s · %s" % [g["name"], kids[0][0]]
+	return g["name"]
+
+
+## 큰 피해 숫자를 짧게 (12,345 → 1.2만).
+static func src_num(v: float) -> String:
+	if v >= 1.0e8:
+		return "%s억" % ("%.1f" % (v / 1.0e8)).trim_suffix(".0")
+	if v >= 1.0e4:
+		return "%s만" % ("%.1f" % (v / 1.0e4)).trim_suffix(".0")
+	return BinduSession.num(roundi(v)) if v >= 10.0 else Tower.tip_num(v)
+
+
+static func src_pct(part: float, total: float) -> String:
+	var r := part / total * 100.0 if total > 0.0 else 0.0
+	return "<1%" if r < 1.0 else "%d%%" % roundi(r)
+
+
+## 이 오브젝트가 이번 판에 준 피해를 묶음으로 (0.5초마다 다시 계산, 오브젝트가 바뀌면 바로).
+func src_data() -> Array:
+	if not is_instance_valid(tower):
+		return []
+	var now := Time.get_ticks_msec()
+	if tower != _src_of or now - _src_at > 500:
+		_src_of = tower
+		_src_at = now
+		_src_cache = src_groups(tower.all_src())
+		_src_total = 0.0
+		for g in _src_cache:
+			_src_total += g["val"]
+	return _src_cache
+
+
+func src_basic_h() -> float:
+	return SRC_BASIC_H if not src_data().is_empty() else 0.0
+
+
+func src_detail_h() -> float:
+	var gs := src_data()
+	if gs.is_empty():
+		return 0.0
+	var h := 20.0 + 6.0
+	for g in gs:
+		h += SRC_ROW_H
+		if src_kids_shown(g):
+			h += SRC_KID_H * g["kids"].size()
+	return h
+
+
 func show_card(c: Dictionary, hd: Dictionary, n_take: int, n_react: int, els: Array, w: float) -> void:
 	mode = "card"
 	attack_preview.hide()
@@ -162,9 +289,11 @@ func tower_h() -> float:
 		h += _preview_size().y + 8.0
 	if share >= 0.0:
 		h += 22.0
+	h += src_basic_h()
 	h += detail_btn_h() + 10.0  # [자세히]/[간단히] 버튼 줄
 	if detail:
 		h += 10.0  # 버튼 아래 구분선 여백
+		h += src_detail_h()
 	if detail and is_instance_valid(tower):
 		var df: Dictionary = tower.dmg_factors()
 		h += 20.0 + _chain_rows(df["chain"]) * 46.0 + 4.0
@@ -184,6 +313,7 @@ func basic_end_y() -> float:
 		y += _preview_size().y + 8.0
 	if share >= 0.0:
 		y += 22.0
+	y += src_basic_h()
 	return y
 
 
@@ -210,6 +340,11 @@ func _txt(p: Vector2, s: String, fs: float, col := Color("d9e5f5"), w := -1.0) -
 	if fs < 13.0 and Meta.phone():
 		fs = 13.0  # 폰: 아주 작은 설명 글(10~12)이 읽히지 않았다
 	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, w, int(fs), col)
+
+
+## _txt가 실제로 쓰는 글자 크기 (폰은 13 아래를 13으로).
+func _efs(fs: float) -> float:
+	return 13.0 if fs < 13.0 and Meta.phone() else fs
 
 
 func _tw(s: String, fs: float) -> float:
@@ -480,6 +615,9 @@ func _draw_tower() -> void:
 		draw_rect(Rect2(bx, y + 4, bw * clampf(share, 0, 1), 8), GREEN)
 		_txt(Vector2(w - 34, y + 13), "%d%%" % roundi(share * 100.0), 12, Color(0.7, 1, 0.7))
 		y += 22.0
+	if src_basic_h() > 0.0:
+		_draw_src_basic(Vector2(0, y), w)
+		y += src_basic_h()
 	# 바로 아래 [자세히]/[간단히] 버튼(card_dock이 detail_btn_rect에 둠) 옆 안내
 	var br := detail_btn_rect()
 	if not detail:
@@ -489,11 +627,13 @@ func _draw_tower() -> void:
 			var kw := _tw("Shift", 11) + 8.0
 			Glyph.keycap(self, font, Vector2(hx + kw, hy - 13.0), "Shift", 11)
 			hx += kw + 6.0
-		_txt(Vector2(hx, hy), "피해 내역·반응", 12, DIM, w - hx)
+		_txt(Vector2(hx, hy), "출처별 피해·내역", 12, DIM, w - hx)
 		return
 	y = br.end.y + 8.0
 	draw_line(Vector2(0, y), Vector2(w, y), Color(1, 1, 1, 0.08), 1)
 	y += 8.0
+	# 피해 출처: 속성·기본 공격·강화·반응… 묶음마다 피해·몫, 강화·반응 등은 하나하나 펼침
+	y = _draw_src_detail(y, w)
 	# 피해 만들기: 곱셈 사슬
 	var df := tw.dmg_factors()
 	_txt(Vector2(0, y + 10), "피해 만들기", 12, DIM)
@@ -537,6 +677,85 @@ func _draw_tower() -> void:
 	if ex != "":
 		Glyph.kind(self, "mod", Vector2(8, y + 9), 7, Color(1, 0.85, 0.45))
 		_txt(Vector2(22, y + 14), ex, 12, Color(1, 0.85, 0.45), w - 22)
+
+
+## 기본: 이번 판 피해를 묶음 색으로 나눈 막대 한 줄 + 큰 묶음 칩(그림·몫).
+func _draw_src_basic(p: Vector2, w: float) -> void:
+	var gs := src_data()
+	var tot := _src_total
+	var lab := "이번 판 출처"
+	_txt(Vector2(p.x, p.y + 12), lab, 12, DIM)
+	var x := p.x + _tw(lab, _efs(12)) + 8.0
+	var bw := w - x
+	var bh := 10.0
+	draw_rect(Rect2(x, p.y + 3, bw, bh), Color(1, 1, 1, 0.06))
+	for g in gs:
+		var gw: float = bw * g["val"] / tot
+		draw_rect(Rect2(x, p.y + 3, maxf(gw - 1.0, 1.0), bh), Color(g["col"], 0.9))
+		x += gw
+	var cx := 0.0
+	var cy := p.y + bh + 8.0
+	var shown := 0
+	for g in gs:
+		var label := src_pct(g["val"], tot)
+		var cw := 24.0 + _tw(label, _efs(12)) + 6.0
+		var rest := gs.size() - shown - 1
+		if cx + cw > w - (30.0 if rest > 0 else 0.0):
+			break
+		_box(Rect2(cx, cy, cw, 22), Color(g["col"], 0.12), Color(g["col"], 0.35), 11)
+		_icon(g["icon"], Vector2(cx + 12, cy + 11), 6, g["col"])
+		_txt(Vector2(cx + 22, cy + 16), label, 12, Color(g["col"]).lightened(0.3))
+		cx += cw + 4.0
+		shown += 1
+	if shown < gs.size():
+		_txt(Vector2(cx + 2, cy + 16), "+%d" % (gs.size() - shown), 12, DIM)
+
+
+## 자세히: 묶음 한 줄(그림·이름·막대·피해·몫) + 강화·반응 등 안의 항목 줄. 끝난 y를 돌려준다.
+func _draw_src_detail(y: float, w: float) -> float:
+	var gs := src_data()
+	if gs.is_empty():
+		return y
+	var tot := _src_total
+	_txt(Vector2(0, y + 10), "피해 출처 · 이번 판 %s" % src_num(tot), 12, DIM, w)
+	y += 20.0
+	var rw := _tw("99.9만", 13) + _tw("100%", 13) + 10.0  # 오른쪽 숫자 칸
+	var nx := 0.0  # 막대 시작: 가장 긴 이름 뒤 (너무 길면 폭의 45%에서 자름)
+	for g in gs:
+		nx = maxf(nx, 26.0 + _tw(src_row_name(g), 13))
+	nx = clampf(nx, 80.0, w - rw - 48.0)  # 막대는 48 이상 남김
+	for g in gs:
+		var col: Color = g["col"]
+		var kids: Array = g["kids"]
+		var name := src_row_name(g)
+		_icon(g["icon"], Vector2(8, y + 9), 7, col)
+		_txt(Vector2(20, y + 15), name, 13, Color(col).lightened(0.25), nx - 24)
+		_src_row_bar(Rect2(nx, y + 6, w - nx - rw, 8), g["val"] / tot, col, 0.85)
+		_src_row_num(Vector2(w - rw, y + 15), rw, g["val"], tot, 13, Color.WHITE)
+		y += SRC_ROW_H
+		if src_kids_shown(g):
+			for kd in kids:
+				draw_line(Vector2(9, y - 4), Vector2(9, y + 9), Color(col, 0.35), 1)
+				draw_line(Vector2(9, y + 9), Vector2(16, y + 9), Color(col, 0.35), 1)
+				# 항목 줄은 막대 없이 이름을 숫자 칸 앞까지 (긴 반응·특징 이름이 잘리지 않게)
+				_txt(Vector2(22, y + 13), str(kd[0]), 11, Color(1, 1, 1, 0.72), w - rw - 26)
+				_src_row_num(Vector2(w - rw, y + 13), rw, kd[1], tot, 11, Color(1, 1, 1, 0.72))
+				y += SRC_KID_H
+	return y + 6.0
+
+
+func _src_row_bar(r: Rect2, k: float, col: Color, a: float) -> void:
+	draw_rect(r, Color(1, 1, 1, 0.06))
+	draw_rect(Rect2(r.position, Vector2(maxf(r.size.x * clampf(k, 0.0, 1.0), 2.0), r.size.y)), Color(col, a))
+
+
+## 오른쪽 정렬: 피해 · 몫%
+func _src_row_num(p: Vector2, rw: float, v: float, tot: float, fs: float, col: Color) -> void:
+	var pct := src_pct(v, tot)
+	var pw := _tw("100%", _efs(fs))
+	_txt(Vector2(p.x + rw - pw, p.y), pct, fs, col)
+	var ns := src_num(v)
+	_txt(Vector2(p.x + rw - pw - 6.0 - _tw(ns, _efs(fs)), p.y), ns, fs, Color(col, 0.6))
 
 
 func _bar(p: Vector2, w: float, icon: String, label: String, val: float, col: Color) -> void:

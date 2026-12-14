@@ -3683,6 +3683,40 @@ func _meta_misc() -> void:
 	var card_ok: bool = pic.mode == "card" and pic.custom_minimum_size.y > 150.0
 	pic.clear()
 	ok("UI-33", h_basic > 200.0 and h_more > h_basic and chain_ok and card_ok, "설명창 그림: 기본 %d · 자세히 %d · 사슬 끝 %s" % [h_basic, h_more, chain_end])
+	# UI-58: 정보창 피해 출처 — 속성별 묶음(속성 피해+특징), 강화·반응은 하나하나, 합 = 전체, 기본에 막대·자세히에 줄
+	var fake := {"pat:shot": 40.0, "elem:fire": 25.0, "share:fire": 5.0, "elem:ice": 10.0, "mod:split": 8.0, "mod:rapid": 4.0, "rx:steam": 6.0, "link:pincer": 2.0, "etc:crowd": 0.00001}
+	var gs: Array = InfoPanel.src_groups(fake)
+	var gsum := 0.0
+	var gmap := {}
+	for g in gs:
+		gsum += g["val"]
+		gmap[g["id"]] = g
+	var fire_id := "e:%d" % Elem.FIRE
+	var grp_ok: bool = gs.size() == 6 and str(gs[0]["id"]) == "pat" and is_equal_approx(gsum, 100.0) \
+		and gmap.has(fire_id) and is_equal_approx(gmap[fire_id]["val"], 30.0) and gmap[fire_id]["kids"].size() == 2 \
+		and gmap.has("mod") and is_equal_approx(gmap["mod"]["val"], 12.0) and gmap["mod"]["kids"].size() == 2 and InfoPanel.src_kids_shown(gmap["mod"]) \
+		and InfoPanel.src_row_name(gmap["rx"]).begins_with("반응 · ") and not gmap.has("etc") \
+		and InfoPanel.src_pct(12.0, 100.0) == "12%" and InfoPanel.src_pct(0.4, 100.0) == "<1%" and InfoPanel.src_num(123456.0) == "12.3만"
+	var keep_src: Dictionary = dt.src.duplicate()
+	var keep_run: Dictionary = dt.run_src.duplicate()
+	dt.src = {}
+	dt.run_src = {}
+	pic._src_at = -100000
+	pic.show_tower(dt, false, 0.3, "이번 웨이브 몫", 300.0)
+	var h_none: float = pic.custom_minimum_size.y
+	dt.run_src = {"elem:fire": 30.0, "mod:split": 10.0, "mod:rapid": 5.0}
+	pic._src_at = -100000
+	pic.show_tower(dt, false, 0.3, "이번 웨이브 몫", 300.0)
+	var h_src: float = pic.custom_minimum_size.y
+	var btn_below: bool = pic.detail_btn_rect().position.y >= pic.basic_end_y()
+	pic.show_tower(dt, true, 0.3, "이번 웨이브 몫", 300.0)
+	var h_src_more: float = pic.custom_minimum_size.y
+	var rows_h: float = pic.src_detail_h()
+	pic.clear()
+	dt.src = keep_src
+	dt.run_src = keep_run
+	ok("UI-58", grp_ok and is_equal_approx(h_src - h_none, InfoPanel.SRC_BASIC_H) and btn_below and rows_h > InfoPanel.SRC_ROW_H * 2.0 and h_src_more > h_src + rows_h - 1.0, \
+		"피해 출처: 묶음 %d개 합 %s·속성 묶음·강화 펼침 %s, 기본 막대 높이 +%d, 자세히 줄 %d" % [gs.size(), gsum, grp_ok, h_src - h_none, rows_h])
 	main.phase = main.Phase.READY
 	main.touch_ui = true
 	main.countdown = -1.0
