@@ -1,6 +1,6 @@
 extends SceneTree
 ## 구체가 많을 때 간단 그림(UI-59) 스크린샷: 구체 84개에 상태를 돌려 가며 걸고 오브젝트가 때리는 장면.
-## many_full = 간단 그림 끔(상태 그림 그대로), many_lite = 평소(60마리 이상이라 몸 색 + 점). zoom_* = 가운데 확대.
+## many_full = 간단 그림 끔(상태 그림 그대로), many_lite = 평소(60마리 이상이라 상태 색으로 몸 칠하기·둘째는 테두리). zoom_* = 가운데 확대.
 ## tools/run.sh ui hitfx_many_shot.gd <폴더>
 var main
 var f := 0

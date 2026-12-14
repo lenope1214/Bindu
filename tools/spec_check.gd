@@ -4306,7 +4306,11 @@ func _hitfx() -> void:
 	o.burn_t = 1.0
 	var lite_dot := OrbLook.lite_dots(o).size() == 1
 	OrbLook.update_lite(40)
-	var lite_ok := lite_on and lite_keep and lite_dot and not OrbLook.lite
+	var lite_off := not OrbLook.lite
+	OrbLook.update_lite(10, 8.0)  # x8부터는 구체가 적어도 간단 그림
+	var lite_fast := OrbLook.lite
+	OrbLook.update_lite(10, 1.0)
+	var lite_ok := lite_on and lite_keep and lite_dot and lite_off and lite_fast and not OrbLook.lite
 	# 꾸밈 수: 1배 60, x4 30, x8부터 0, 효과 끄기 0
 	var caps := [OrbLook.cap(1.0), OrbLook.cap(4.0), OrbLook.cap(8.0)]
 	main.menu_system.set_fx_off(true)

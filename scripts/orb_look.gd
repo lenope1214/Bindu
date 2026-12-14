@@ -13,17 +13,19 @@ const ANIM_CAP := 60
 static var lite_on := 60
 static var lite_off := 45
 static var lite := false
+static var _lite_n := false  # 구체 수로 켜진 것 (사이를 둬서 깜빡이지 않게)
 
 
-## 매 프레임 구체 수로 간단 그림 켜고 끄기 (사이를 둬서 깜빡이지 않게)
-static func update_lite(n: int) -> void:
-	if not lite and n >= lite_on:
-		lite = true
-	elif lite and n <= lite_off:
-		lite = false
+## 매 프레임 구체 수·배속으로 간단 그림 켜고 끄기. x8부터는 구체 수와 상관없이 간단 그림 (빨리 지나가 색으로만 알아보게)
+static func update_lite(n: int, speed := 1.0) -> void:
+	if not _lite_n and n >= lite_on:
+		_lite_n = true
+	elif _lite_n and n <= lite_off:
+		_lite_n = false
+	lite = _lite_n or speed >= 7.9
 
 
-## 간단 그림의 머리 위 점: 걸린 상태 색 (최대 4개)
+## 간단 그림의 상태 색 (앞 것부터: 첫째 = 몸 전체 색, 둘째 = 굵은 테두리 색, 최대 4개)
 static func lite_dots(o: Orb) -> Array:
 	var out: Array = []
 	if o.burn_t > 0.0: out.append(Elem.COLORS[Elem.FIRE])
