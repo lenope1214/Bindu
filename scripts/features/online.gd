@@ -173,7 +173,7 @@ func _submit_run(done := true) -> void:
 		for e in t.elements:
 			els[Patch.ELEM_KEYS[Elem.ALL.find(e)]] = t.elements[e]
 		list.append({"els": els, "pat": t.pattern, "plv": t.plv, "mods": t.mods, "reso": t.reso,
-			"pincer": t.pincer, "trigs": t.trigs, "share": (t.run_dealt + t.dealt) / total if total > 0.0 else 0.0})
+			"pincer": t.pincer, "gear": t.gear, "trigs": t.trigs, "share": (t.run_dealt + t.dealt) / total if total > 0.0 else 0.0})
 	# 피해 출처 몫 (속성·공격방식·강화·반응·연계별, 오브젝트를 합쳐서). 직접 타격 안의 배율 몫은 추정
 	var src := {}
 	var rs := session.hud_system._run_src()

@@ -45,13 +45,13 @@ CARD_ENABLE_KEYS = {f"{kind}.{card}" for kind, cards in {
     "pat": "spray thorn stream chain gust shard wall vortex laser lob iron sonic clock wisp path".split(),
     "mod": "multi split homing bounce size rapid pierce dice reflex".split(),
     "trig": "echo vanguard charge third finish answer".split(),
-    "link": "pincer reso".split(),
+    "link": "pincer reso gear".split(),
     "perk": "power haste reach core reroll luck regen slow harmony coin shield rampart riposte quick overflow wide".split(),
 }.items() for card in cards}
 
 
 # 자동 배포 확인용: 서버 코드를 고쳐 배포할 때 바꾸면 /health로 새 이미지가 떴는지 밖에서 볼 수 있다
-SERVER_REV = "2026-12-13.1"
+SERVER_REV = "2026-12-14.1"
 
 
 
@@ -128,6 +128,7 @@ class TowerIn(BaseModel):
     reso: int = 0
     links: int = 0  # 예전 연결선 (v0.4.45부터 없음)
     pincer: int = 0
+    gear: int = 0  # 톱니 (2026-12-14)
     trigs: dict[str, int] = {}  # 발동 (0.5.3)
     share: float = 0.0
 

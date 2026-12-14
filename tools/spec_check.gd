@@ -1385,6 +1385,31 @@ func _mods_links() -> void:
 	near.add_link("pincer")
 	ok("LINK-02", near.pincer == 1 and near.extras_text().contains("협공") and not Pat.LINKS.has("prism"), "협공을 넣으면 오브젝트에 표시, 속성을 나누는 프리즘은 없음")
 
+	# 톱니: 작은 톱니 수(Lv1·3·5마다 종류 수만큼)·한 발 피해(종류 수로 나눔)·덩어리 부모·물결 전달(절반 레벨, 빈칸만, 대가 없음)·작은 톱니 피해
+	var kids_ok: bool = Gear.kids(1, 1) == 1 and Gear.kids(2, 2) == 2 and Gear.kids(3, 2) == 4 and Gear.kids(5, 3) == 9 and Gear.kids(9, 3) == 9
+	var k_ok: bool = is_equal_approx(Gear.k_of(1, 1), 0.3) and is_equal_approx(Gear.k_of(1, 3), 0.1) and is_equal_approx(Gear.k_of(3, 1), 0.44)
+	_clear()
+	var gp := _tower(c + Vector2(-200, 0), Elem.FIRE, 4)
+	gp.add(Elem.WATER, 2)
+	var gc := _tower(c + Vector2(-80, 0), Elem.ICE, 1)
+	var gx := _tower(c + Vector2(200, 0), Elem.EARTH, 1)
+	gp.add_link("gear")
+	gc.add_link("gear")
+	var tax0 := gc.tax()
+	Gear.tick(main.towers.get_children(), 0.01)  # 첫 칸: 불 (4의 절반 2)
+	Gear.tick(main.towers.get_children(), Rules.t("gear_t"))  # 다음 칸: 물 (2의 절반 1), 불은 한 칸 더 감
+	gc.eff = gc.eff_now()
+	var wave_ok: bool = gp.gear_par == gp and gc.gear_par == gp and gc.gear_d == 1 and gx.gear_par == null \
+		and gp.gear_at(1) == [Elem.WATER, 1] and gp.gear_at(2) == [Elem.FIRE, 2] and gc.eff.get(Elem.WATER, 0) == 1 \
+		and gc.order.size() == 1 and is_equal_approx(gc.tax(), tax0) and gc.gear_kid_holds(0) == [Elem.FIRE, 2] and gp.gear_kids() == 2
+	var go := _orb(gp.position + Vector2(120, 0), 1e6)
+	gp.reflex_target = null
+	for i in 60:
+		gp.attack(1.0 / 60.0, [go])
+	var gear_dmg: float = gp.src.get("link:gear", 0.0)
+	ok("LINK-03", kids_ok and k_ok and wave_ok and gear_dmg > 0.0 and gp.extras_text().contains("톱니"),
+		"톱니: 작은 톱니 Lv1·3·5마다 종류 수만큼(최대 9), 한 발 피해 ÷ 종류 수, 레벨 합 큰 쪽이 부모·물결 전달(절반 레벨·대가 없음), 작은 톱니 피해 %.1f" % gear_dmg)
+
 	ok("CROWD-01", is_equal_approx(Rules.crowd_bonus(5), 0.1 * log(5.0)) and roundi(Rules.crowd_bonus(10) * 100) == 23, "오브젝트 수 보너스: 5개 +%d%%, 10개 +%d%%" % [roundi(Rules.crowd_bonus(5) * 100), roundi(Rules.crowd_bonus(10) * 100)])
 
 	for i in Tower.TRIG_MAX:

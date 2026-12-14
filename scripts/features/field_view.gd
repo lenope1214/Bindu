@@ -1053,6 +1053,8 @@ func _draw() -> void:
 			Tower.draw_range(session, t.position, t.dir, t.spec())
 			if t.reso > 0:
 				session.draw_arc(t.position, Rules.t("reso_r") * MapRule.reso_k(), 0, TAU, 48, Color(1.0, 0.78, 0.3, 0.8), 2.0)
+			if t.gear > 0:
+				session.draw_arc(t.position, Rules.t("gear_r"), 0, TAU, 48, Color(Tower.GEAR_COL, 0.6), 1.5)
 			total += t.dealt
 		if total > 0.0:
 			for t in session.towers.get_children():

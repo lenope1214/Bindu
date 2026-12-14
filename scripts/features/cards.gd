@@ -262,7 +262,7 @@ func _roll_card() -> Dictionary:
 	var trigs: Array = Pat.TRIG_IDS.filter(func(id):
 		var cd := {"type": "trig", "id": id}
 		return _card_enabled(cd) and ts.any(func(t): return t.can_take(cd)))
-	var links: Array = (Pat.LINK_IDS if n >= 2 else ["reso"]).filter(func(id):
+	var links: Array = (Pat.LINK_IDS if n >= 2 else ["reso", "gear"]).filter(func(id):
 		return _card_enabled({"type": "link", "id": id}) and not Vary.is_sealed("link", id))
 	# 비활성 카드와 현재 넣을 수 없는 카드는 확률 풀에서 빼고 남은 종류끼리 비율을 다시 맞춘다.
 	var we := Patch.num("cards", "elem", 0.42)

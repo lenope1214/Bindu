@@ -278,6 +278,7 @@ func _resolve(delta: float, preview := false) -> void:
 	_build_grid()
 	star_towers = session.towers.get_children().filter(func(t): return t.elements.has(Elem.STAR))
 	session.onboarding_system._wind_buffs()
+	Gear.tick(session.towers.get_children(), delta)  # 톱니: 맞물린 덩어리·속성 한 칸씩
 	if session.prof_on:
 		us = _prof_add("목록·격자", us)
 	# 오브젝트 공격

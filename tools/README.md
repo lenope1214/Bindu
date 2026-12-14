@@ -28,6 +28,8 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot tools/run.sh ui shot.gd /tmp/
 | `modes` | `modes [규칙=1] [판 수=32] [모드...]`: 모드마다 같은 시드로 모드 없는 판과 비교 (모드를 쉼표로 이으면 함께 켬). 봇에 모드를 켜려면 환경 변수 `MODES=rush,steel` | 모드별 웨이브 중간값·평균 차이와 점수 손익분기 배율 (`docs/modes.md`) |
 | `pat_dps.gd` | `godot --headless --fixed-fps 60 --path . -s tools/pat_dps.gd` (`PAT=lob,shot` `PLV=3` `ELEM=<번호>`): 공격방식마다 오브젝트 하나(속성 Lv1) 앞을 죽지 않는 무리가 30초 가로지를 때(cross)·정면으로 올 때(head) | 공격방식별 피해/초 |
 | `miss_audit.gd` | `tools/run.sh miss` (`PAT=shot,laser` `KIND=fast`): 공격방식 x 강화 하나 x 다중 발사 0~3개마다 정면(조준한 그 방향)에 멈춘 구체를 거리 90~440에 두고 4초 피해. 사거리 안인데 0이거나 가장 잘 맞힌 거리의 15% 미만이면 `MISS` | 피해가 안 들어가는 조합 전수조사 |
+| `gear_dps.gd` | `MAPRULE=0 VARY=0 godot --headless --fixed-fps 60 --path . -s tools/gear_dps.gd` (`PAT=shot,spray`): 오브젝트 하나(공격방식 Lv4, 금속 Lv2 또는 +불·물)에 톱니 Lv0·1·3·5를 넣고 제자리 과녁 하나/7개 무리에 준 피해/초 | 톱니 Lv별 배율·톱니 몫 |
+| `gear_shot.gd` | `tools/run.sh ui gear_shot.gd <폴더> [글자 크기]`: 톱니 Lv5 부모(작은 톱니 9개)와 맞물린 톱니 오브젝트 둘 | 전장 스크린샷 |
 | `pat_kill.gd` | 같은 방법(`HP=15` `RATE=1`): 체력 HP 구체가 정면으로 60초 올 때(lane). spiral은 비껴 도는 길이 오브젝트 앞을 지나지 않는 경우가 많아 참고만 | 공격방식별 처치율 |
 | `ui_check.gd` | 스크린샷 도구(shot·mp_shot·vote_shot·path_shot·vary_shot·ui_audit)가 찍을 때마다 부름: 보이는 글·버튼·창·그림 배지끼리 겹침, 화면(폰은 안전 영역) 밖, 말줄임으로 잘린 글 | `UI OVERLAP/OFFSCREEN/CLIP <화면> …`, 없으면 `UI ok <화면>` |
 | `ui_audit.gd` | `tools/run.sh ui ui_audit.gd <폴더> [글자 크기] [touch] [phone]`: 일곱 길목(점수 줄·DPS 표·버튼·웨이브 시작·안내 쪽)·큰 점수·오브젝트 14개·특성 8개·놓친 구체·긴 알림으로 꽉 채운 쉬는 시간·카드·웨이브 화면. `RESOLUTION`으로 화면비(2400x1080 20:9, 2048x1536 4:3 등), phone이면 노치 안전 영역도 흉내 | PNG + `UI BAD <수>` |
