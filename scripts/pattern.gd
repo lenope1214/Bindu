@@ -7,7 +7,7 @@ const DEFAULT := "shot"
 
 ## 공격방식. from: 이 형태를 가져온 원래 속성(아이콘 색 참고용)
 const PATTERNS := {
-	"shot": {"name": "직선탄", "desc": "정한 방향으로 탄을 쏴요.", "from": -1},
+	"shot": {"name": "직선탄", "desc": "구체를 향해 탄을 쏴요.", "from": -1},
 	"spray": {"name": "분사", "desc": "부채꼴로 계속 뿜어요. (지속 피해)", "from": Elem.FIRE},
 	"thorn": {"name": "관통 연사", "desc": "작은 가시를 빠르게 쏴요. (관통)", "from": Elem.WOOD},
 	"stream": {"name": "물줄기", "desc": "주기적으로 길게 뿜어 맞은 구체를 멈춰 세워요.", "from": Elem.WATER},

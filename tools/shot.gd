@@ -169,24 +169,32 @@ func _initialize():
 			VirtualInput.move(t.get_global_transform_with_canvas().origin),
 		func():
 			_snap("tip")
-			# 터치로 방향 바꾸기: 오브젝트 정보창이 손가락 반대편에, 아래에 [자세히]
+			# 터치로 오브젝트 누르기: 정보창이 손가락 반대편에, 아래에 [자세히] (방향 편집 없음, 2026-12-14)
 			main.touch_ui = true
 			var t: Node2D = main.towers.get_child(1)
-			main.interaction_system._start_move(t)
+			main.interaction_system._select_tower(t)
 			VirtualInput.move(t.get_global_transform_with_canvas().origin + Vector2(160, 0)),
 		func(): main.touch_ui = true,  # 마우스를 옮기면(warp) touch_ui가 꺼진다
 		func(): main.tip_detail = true,
 		func():
-			_snap("aim_touch_detail")
+			_snap("touch_select_detail")
 			main.tip_detail = false
-			# 터치 조준: 누른 채 끄는 동안 손가락 쪽 범위, 떼면 그 방향 유지 + [확정]
-			var t: Node2D = main.towers.get_child(1)
-			main.interaction_system.aim_hold = true
-			VirtualInput.move(t.get_global_transform_with_canvas().origin + Vector2(-120, -140)),
-		func(): main.touch_ui = true,
-		func(): _snap("aim_touch_hold"); main.interaction_system._aim_release(),
+			main.interaction_system.selected.clear()
+			main.card_dock.close_inspector()
+			main.touch_ui = touch
+			# 속성 카드를 들고 빈 곳에 올림: 방향 부채꼴 없이 사거리 원만
+			main.cards_system._set_cards_hidden(false)
+			var ec := {}
+			for c in main.offer:
+				if c.get("type", "") == "elem":
+					ec = c
+			if ec.is_empty():
+				ec = {"type": "elem", "e": Elem.FIRE, "lv": 1}
+				main.offer.append(ec)
+			main.cards_system._on_pick(ec)
+			VirtualInput.move(main.get_canvas_transform() * (main.viewport_system.core() + Vector2(-230, -90))),
 		func():
-			_snap("aim_touch_wait")
+			_snap("place_elem")
 			main.interaction_system._cancel_step()
 			main.touch_ui = touch; main.cards_system._set_cards_hidden(false); main.picks_left = 0; main.cards_system._enter_ready(),  # 마우스를 옮기면 touch_ui가 꺼진다
 		# 카드를 다 고른 뒤: [웨이브 시작] 옆 [넘기기]·[×N]

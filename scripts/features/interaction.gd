@@ -132,7 +132,7 @@ func move_selected(delta: Vector2) -> bool:
 
 
 func rotate_selected(radians: float) -> void:
-	if not _can_edit_selection():
+	if not Tower.dir_edit() or not _can_edit_selection():
 		return
 	var group: Array = selected.filter(func(t): return is_instance_valid(t) and session.multiplayer_system._mine(t))
 	if group.is_empty():
@@ -157,10 +157,10 @@ func _keyboard_input(event: InputEventKey) -> bool:
 	if event.keycode == KEY_TAB:
 		cycle_selection(event.shift_pressed)
 		return true
-	if event.keycode == KEY_E and _can_edit_selection() and not selected.is_empty():
+	if event.keycode == KEY_E and Tower.dir_edit() and _can_edit_selection() and not selected.is_empty():
 		_edit_selected_direction()
 		return true
-	if event.keycode in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT] and _can_edit_selection():
+	if event.keycode in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT] and Tower.dir_edit() and _can_edit_selection():
 		rotate_selected(deg_to_rad((-1.0 if event.keycode == KEY_BRACKETLEFT else 1.0) * (5.0 if event.shift_pressed else 15.0)))
 		return true
 	if event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
@@ -256,7 +256,7 @@ func _zoom_input(event: InputEvent) -> bool:
 ## Alt+휠만 선택 방향 회전. 일반 휠은 선택 여부와 관계없이 확대다.
 func _wheel_turn(event: InputEventMouseButton) -> bool:
 	var session: BinduSession = self.session
-	if not event.alt_pressed or session.touch_ui or session.perk_mode or session.get_tree().paused or not session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] or press_t or boxing:
+	if not Tower.dir_edit() or not event.alt_pressed or session.touch_ui or session.perk_mode or session.get_tree().paused or not session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] or press_t or boxing:
 		return false
 	if session.settings_panel.visible or session.notes_panel.visible or session.codex_panel.visible or session.vote_panel.visible or session.records_panel.visible or session.help_label.visible:
 		return false
@@ -623,7 +623,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cancel_step()
 		return
 	# 오브젝트를 우클릭한 채 끌기: 그 자리에서 방향만 바꾸고, 떼면 확정
-	if event.button_index == MOUSE_BUTTON_RIGHT and session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] and not session.perk_mode and not session.title_label.visible \
+	if event.button_index == MOUSE_BUTTON_RIGHT and Tower.dir_edit() and session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] and not session.perk_mode and not session.title_label.visible \
 			and not (session.settings_panel.visible or session.notes_panel.visible or session.codex_panel.visible or session.vote_panel.visible or session.records_panel.visible or session.help_label.visible):
 		var rt := _tower_at(_pointer_world())
 		if rt and session.multiplayer_system._mine(rt):
@@ -766,8 +766,8 @@ func _place_card_at(mpos: Vector2, direct := false) -> void:
 		return
 	else:
 		session.place_pos = mpos
-		# 일반 판 기본 자동 조준은 기본 방향으로 설치한다. 방향 학습 연습 판은 유지한다.
-		if Rules.t("auto_aim") > 0.0 and not TutPlay.on:
+		# 자동 조준이 기본이면 방향 정하기 없이 바로 설치한다 (연습 판도 같음). 방향은 중앙 바깥쪽(저장·멀티 호환용 값).
+		if not Tower.dir_edit():
 			_history_begin("새 오브젝트 설치")
 			var d := (mpos - session.viewport_system.core()).normalized()
 			_place_tower(mpos, d if d != Vector2.ZERO else Vector2.RIGHT)
@@ -898,7 +898,7 @@ func _update_press() -> void:
 		drag_origs = drag_group.map(func(t): return t.position)
 		for t in drag_group:
 			t.place_pop = 1.0
-		session.hint.text = session.ui_layout_system._th("끌어서 옮기는 중%s: 놓으면 그 자리에 둠 (방향은 그대로)\n우클릭/Esc: 취소" % (" (%d개)" % drag_group.size() if drag_group.size() > 1 else ""))
+		session.hint.text = session.ui_layout_system._th("끌어서 옮기는 중%s: 놓으면 그 자리에 둠\n우클릭/Esc: 취소" % (" (%d개)" % drag_group.size() if drag_group.size() > 1 else ""))
 	if dragging:
 		# 창 밖으로 끌어도 무리 전체가 화면 안에 남도록 이동량을 자른다
 		var delta := mpos - press_pos
@@ -1041,6 +1041,8 @@ func _select_tower(t: Tower) -> void:
 
 func _edit_selected_direction() -> void:
 	var session: BinduSession = self.session
+	if not Tower.dir_edit():
+		return
 	var own: Array = selected.filter(func(t): return is_instance_valid(t) and session.multiplayer_system._mine(t))
 	if _can_edit_selection() and not session.card_dock.input_blocked() and not own.is_empty():
 		_start_move(own[0], own)

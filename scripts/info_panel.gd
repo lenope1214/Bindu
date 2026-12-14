@@ -110,7 +110,7 @@ func summary_lines(tw: Tower) -> PackedStringArray:
 
 func targeting_summary(tw: Tower) -> String:
 	if tw.auto_aim():
-		return "위험 우선 · 비슷하면 정한 방향 선호"
+		return "위험 우선 · 비슷하면 앞쪽 구체"
 	if tw.pattern == "wisp":
 		return "혼불: 범위 안 위험한 구체부터 추적"
 	if tw.pattern == "vortex":

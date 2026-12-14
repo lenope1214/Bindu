@@ -825,7 +825,7 @@ func dmg_factor(rx := false) -> float:
 
 ## 십자로: 길 위에서 길을 따라 겨누는지 (혼불은 떠돌아서 제외)
 func on_lane() -> bool:
-	return pattern != "wisp" and main != null and MapRule.on_lane(position, dir, _viewport_port.center(), main.lanes)
+	return pattern != "wisp" and main != null and MapRule.on_lane(position, face(), _viewport_port.center(), main.lanes)
 
 
 ## hit용 피해 배율. 한 계산 조각 안에서는 변하지 않으니 조각마다 한 번만 계산한다
@@ -997,6 +997,21 @@ static func auto_base(pat: String) -> bool:
 ## 이 오브젝트가 방향을 고정하지 않고 가까운 구체를 겨누는지 (기본 기능 또는 예전 강화 카드).
 func auto_aim() -> bool:
 	return m("reflex") > 0 or auto_base(pattern)
+
+
+## 플레이어가 공격 방향을 정하는 조작(설치 뒤 방향 정하기·[방향 변경]·E·[ ]·Alt+휠·우클릭 끌기·터치 [확정])을 쓰는지.
+## 자동 조준이 기본인 동안(rules.auto_aim 1)은 방향이 공격에 쓰이지 않아 조작·방향 그림을 모두 숨긴다 (2026-12-14).
+## 서버 패치로 auto_aim 0(예전 카드 방식)으로 되돌릴 때만 다시 켜진다.
+static func dir_edit() -> bool:
+	return Rules.t("auto_aim") <= 0.0
+
+
+## 자동 조준에서 "앞쪽": 지키는 곳(중앙)에서 이 오브젝트 쪽 바깥 방향. 정한 방향 대신 쓴다 (같은 위험도 구체 고르기·십자로 길목).
+func face() -> Vector2:
+	if dir_edit() or main == null:
+		return dir
+	var v: Vector2 = position - main.viewport_system.core()
+	return v.normalized() if v.length() > 1.0 else dir
 
 
 ## 최종 피해 감산: 공격방식·반응·지속 피해의 마지막 피해 처리에서 한 번 적용. 강화 카드로 얻은 자동 조준만 -10%.
@@ -1940,7 +1955,7 @@ func goal_dist(o: Orb) -> float:
 
 
 ## 자동 조준 대상 (2026-11-07): 사거리 안에서 지키는 곳에 가장 가까운 구체를 먼저.
-## 그 구체와 지키는 곳까지 거리가 aim_band 안으로 비슷한 구체끼리는 정한 방향(±aim_pref) 쪽을 먼저, 그다음 지키는 곳에 가까운 것.
+## 그 구체와 지키는 곳까지 거리가 aim_band 안으로 비슷한 구체끼리는 앞쪽(face(), 중앙에서 바깥 ±aim_pref) 구체를 먼저, 그다음 지키는 곳에 가까운 것.
 func _guard_pick(orbs: Array) -> Orb:
 	if orbs.is_empty():
 		return null
@@ -1958,6 +1973,7 @@ func _guard_pick(orbs: Array) -> Orb:
 	var preferred: Orb = null
 	var preferred_g := INF
 	var aim_pref := Rules.t("aim_pref")
+	var front := face()
 	var range_ready := false
 	var fixed_range := 0.0
 	var directional_range := false
@@ -1984,7 +2000,7 @@ func _guard_pick(orbs: Array) -> Orb:
 		if closest == null or distance < closest_g:
 			closest = orb
 			closest_g = distance
-		if aim_pref > 0.0 and absf(dir.angle_to(v)) <= aim_pref and (preferred == null or distance < preferred_g):
+		if aim_pref > 0.0 and absf(front.angle_to(v)) <= aim_pref and (preferred == null or distance < preferred_g):
 			preferred = orb
 			preferred_g = distance
 	var limit := closest_g + Rules.t("aim_band")
@@ -2853,7 +2869,7 @@ var _body_key := 0
 
 func _draw_body() -> void:
 	var s := 1.0 + 0.5 * place_pop
-	draw_set_transform(-dir * recoil * 5.0, 0.0, Vector2(s, s))
+	draw_set_transform(-aim * recoil * 5.0, 0.0, Vector2(s, s))
 	if place_pop > 0.0:
 		draw_arc(Vector2.ZERO, RADIUS + 20.0 * (1.0 - place_pop), 0, TAU, 32, Color(1, 1, 1, place_pop), 3.0)
 	if pincer > 0:
@@ -2962,7 +2978,7 @@ func _draw_body() -> void:
 	_draw_barrel()
 	if Meta.symbols_on:
 		# 포신에 가리지 않게 포신 위에 그린다
-		draw_set_transform(-dir * recoil * 5.0, 0.0, Vector2(s, s))
+		draw_set_transform(-aim * recoil * 5.0, 0.0, Vector2(s, s))
 		_draw_symbols(total, skin)
 		draw_set_transform(Vector2.ZERO)
 	if total > 1 and not (main and main.wave_active):  # 레벨 숫자는 쉬는 시간에만 (웨이브 중 글자 줄이기)
@@ -3234,6 +3250,14 @@ static func draw_range(ci: CanvasItem, o: Vector2, d: Vector2, sp: Dictionary, f
 			ci.draw_polyline(points, Color(c, 0.3), 1.5)
 		else:
 			ci.draw_arc(o, r, 0.0, TAU, 96, Color(c, 0.3), 1.5)
+		if not dir_edit():
+			# 자동 조준이 기본이면 정한 방향이 없다: 방향 부채꼴·띠 없이 사거리 원만 (2026-12-14)
+			if els.has(Elem.STAR) and rings:
+				var sc0: Color = Elem.COLORS[Elem.STAR]
+				if focus >= 0 and focus != Elem.STAR:
+					sc0.a = 0.35
+				draw_star_ring(ci, o, sc0)
+			return
 	var ks := spread_ks(n)
 	for i in n:
 		var dd := d.rotated(spread_a(ks[i]))

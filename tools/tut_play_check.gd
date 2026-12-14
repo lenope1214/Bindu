@@ -94,7 +94,7 @@ func _run(how: String, ch: int, touch: bool) -> void:
 			continue
 		await _act()
 		await process_frame
-	ok("TUT-07", stuck == "" and tp.idx == TutPlay.STEPS.size() - 1 and tp.end_box.visible, "%s: 23단계 끝까지 (멈춘 단계 %s, 지금 %d)" % [tag, stuck if stuck != "" else "없음", tp.idx + 1])
+	ok("TUT-07", stuck == "" and tp.idx == TutPlay.STEPS.size() - 1 and tp.end_box.visible, "%s: 21단계 끝까지 (멈춘 단계 %s, 지금 %d)" % [tag, stuck if stuck != "" else "없음", tp.idx + 1])
 	ok("TUT-07", main.core_hp >= 1 and main.phase != main.Phase.GAMEOVER and main.wave >= 5, "%s: 지지 않고 %d웨이브까지 (중앙 %d)" % [tag, main.wave, main.core_hp])
 	ok("TUT-10", not FileAccess.file_exists("user://run.cfg") and Meta.games == games0 and JSON.stringify(Meta.tally) == tally0 and Meta.achieved.size() == ach0,
 		"%s: 이어하기 저장·판 수·누적 수·업적이 그대로" % tag)
@@ -124,21 +124,13 @@ func _act() -> void:
 		"place", "second":
 			_pick(s["card"])
 			main.interaction_system._place_card_at(tp._spot(TutPlay.SPOT_FIRE if s["id"] == "place" else TutPlay.SPOT_WOOD), true)
-			if s["id"] == "second":
-				_aim(Vector2.DOWN)
-		"aim":
-			_aim(Vector2.RIGHT)
 		"wave1":
 			if main.phase == main.Phase.READY:
 				main.cards_system._start_wave_from_ready()
 		"move":
 			fire.position = tp._spot(TutPlay.SPOT_MOVE)
-		"turn":
-			main.interaction_system._start_move(fire)
-			_aim(fire.dir.rotated(-0.6))
 		"preview":
-			main.interaction_system._start_move(fire)
-			_aim((main.viewport_system.core() + Vector2.from_angle(main.boss_plan.get("a", 0.0)) * 240.0 - fire.position).normalized().rotated(0.1))
+			tp.btn_ok.pressed.emit()
 		"zoom":
 			main.viewport_system._zoom_to(1.6, main.get_viewport_rect().size / 2.0)
 			await process_frame
@@ -201,18 +193,6 @@ func _act() -> void:
 func _pick(card: Dictionary) -> void:
 	if main.phase == main.Phase.CHOOSE:
 		main.cards_system._on_pick(card)
-
-
-## 방향 확정: 터치 조준처럼 붙잡아 둔 방향으로 (PC 클릭도 같은 _confirm_aim).
-func _aim(d: Vector2) -> void:
-	if main.phase != main.Phase.AIM:
-		return
-	main.aim_d = d.normalized()
-	main.aim_wait = true
-	var was: bool = main.touch_ui
-	main.touch_ui = true
-	main.interaction_system._confirm_aim()
-	main.touch_ui = was
 
 
 ## 이 쉬는 시간에 할 일이 끝난 뒤: 남은 카드를 놓고 웨이브를 시작한다.

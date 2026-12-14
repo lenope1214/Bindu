@@ -1,6 +1,6 @@
 class_name TutPlay
 extends Control
-## 플레이 튜토리얼: 연습 판 하나를 4장 23단계로 직접 해 보며 배운다 (features TUT-07~10).
+## 플레이 튜토리얼: 연습 판 하나를 4장 21단계로 직접 해 보며 배운다 (features TUT-07~10).
 ## - 연습 판: 평원·랭크·모드 없음, 정해진 길목·카드. 중앙은 1 아래로 내려가지 않고, 기록·업적·도감·이어하기에 남지 않는다.
 ## - 단계마다 할 일 한 줄. 해내면(state 확인) 다음으로. [건너뛰기]는 그 단계 결과를 대신 만들어 다음 단계가 막히지 않게 한다.
 ## - [전체 건너뛰기]는 확인 창 뒤 시작 화면으로. 끝까지 하거나 끝내면 이 기기에서 다시 자동으로 뜨지 않는다(Tutorial.done).
@@ -12,7 +12,7 @@ static var then_play := false  # 끝낸 뒤 바로 첫 판 (다시 불러온 뒤
 static var orig := {}  # 연습 판 동안 바꿔 둔 설정의 원래 값 (저장할 때는 이 값으로)
 
 const CHAPTERS := ["지키기 기본", "카드 네 가지", "웨이브 읽기와 손 기술", "마무리"]
-const CH_START := [0, 7, 16, 21]  # 장마다 첫 단계 번호 (0부터)
+const CH_START := [0, 5, 14, 19]  # 장마다 첫 단계 번호 (0부터)
 const SPOT_FIRE := Vector2(170, 0)  # 중앙에서 떨어진 자리
 const SPOT_MOVE := Vector2(190, -70)
 const SPOT_WOOD := Vector2(0, 170)
@@ -26,18 +26,12 @@ const STEPS := [
 	{"id": "place", "ch": 0, "rest": 0, "when": "rest", "name": "카드 들어 놓기", "card": {"type": "elem", "e": Elem.FIRE, "lv": 1},
 		"pc": "아래 불 카드를 끌어 빛나는 자리에 놓으세요 (카드를 누른 뒤 자리를 눌러도 돼요)",
 		"touch": "아래 불 카드를 끌어 빛나는 자리에 놓으세요 (카드를 누른 뒤 자리를 눌러도 돼요)"},
-	{"id": "aim", "ch": 0, "rest": 0, "when": "rest", "name": "쏠 방향 정하기",
-		"pc": "빨간 부채꼴 쪽을 클릭해 쏠 방향을 정하세요 (끌었다 놓아도 돼요)",
-		"touch": "누른 채 부채꼴 쪽으로 끌어 범위를 보고, 손을 뗀 뒤 [확정]을 누르세요"},
 	{"id": "wave1", "ch": 0, "rest": 0, "when": "rest", "name": "웨이브 시작",
 		"pc": "[웨이브 시작](Space)을 누르고 구체를 막아 보세요",
 		"touch": "[웨이브 시작]을 누르고 구체를 막아 보세요"},
 	{"id": "move", "ch": 0, "rest": 1, "when": "rest", "name": "옮기기",
-		"pc": "오브젝트를 끌어 빛나는 자리로 옮기세요. 방향은 그대로예요",
-		"touch": "오브젝트를 꾹 누른 채 끌어 빛나는 자리로 옮기세요. 방향은 그대로예요"},
-	{"id": "turn", "ch": 0, "rest": 1, "when": "rest", "name": "방향 바꾸기",
-		"pc": "오브젝트를 클릭하고 새 방향을 클릭하세요. 우클릭한 채 끌어도 바로 돼요",
-		"touch": "오브젝트를 짧게 누르고, 새 방향으로 끌었다 뗀 뒤 [확정]을 누르세요"},
+		"pc": "오브젝트를 끌어 빛나는 자리로 옮기세요",
+		"touch": "오브젝트를 꾹 누른 채 끌어 빛나는 자리로 옮기세요"},
 	{"id": "zoom", "ch": 0, "rest": 1, "when": "rest", "name": "전장 확대",
 		"pc": "마우스 휠로 전장을 키웠다 줄여 보세요. 휠을 누른 채 끌면 화면이 움직여요",
 		"touch": "두 손가락을 벌려 전장을 키웠다 모아 보세요. 두 손가락으로 끌면 화면이 움직여요"},
@@ -45,8 +39,8 @@ const STEPS := [
 		"pc": "물 카드를 불 오브젝트 위에 놓으세요. 속성이 겹치고, 새 조합이면 도감에 오를 반응이 생겨요",
 		"touch": "물 카드를 불 오브젝트 위에 놓으세요. 속성이 겹치고, 새 조합이면 반응이 생겨요"},
 	{"id": "second", "ch": 1, "rest": 1, "when": "rest", "name": "두 번째 오브젝트", "card": {"type": "elem", "e": Elem.WOOD, "lv": 1},
-		"pc": "나무 카드를 아래쪽 빛나는 자리에 놓고 아래 길목 쪽으로 방향을 정하세요. 다음 웨이브부터 아래에서도 와요",
-		"touch": "나무 카드를 아래쪽 빛나는 자리에 놓고 아래 길목 쪽으로 방향을 정하세요. 다음 웨이브부터 아래에서도 와요"},
+		"pc": "나무 카드를 아래쪽 빛나는 자리에 놓으세요. 다음 웨이브부터 아래에서도 와요",
+		"touch": "나무 카드를 아래쪽 빛나는 자리에 놓으세요. 다음 웨이브부터 아래에서도 와요"},
 	{"id": "pat", "ch": 1, "rest": 2, "when": "rest", "name": "공격방식 바꾸기", "card": {"type": "pat", "id": "spray"},
 		"pc": "분사 카드를 나무 오브젝트에 넣으세요. 공격방식은 직선탄일 때 한 번만 바꿀 수 있어요",
 		"touch": "분사 카드를 나무 오브젝트에 넣으세요. 공격방식은 직선탄일 때 한 번만 바꿀 수 있어요"},
@@ -69,8 +63,8 @@ const STEPS := [
 		"pc": "오브젝트에 마우스를 올려 정보창을 보고, 정보 아래 [자세히]를 눌러 보세요(Shift를 누르고 있어도 돼요)",
 		"touch": "오브젝트를 짧게 눌러 정보창을 보고, [자세히]를 눌러 보세요"},
 	{"id": "preview", "ch": 2, "rest": 4, "when": "rest", "name": "다음 웨이브 예고",
-		"pc": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 오브젝트 하나를 그 길 쪽으로 돌려 보세요",
-		"touch": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 오브젝트 하나를 그 길 쪽으로 돌려 보세요"},
+		"pc": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 그 길이 사거리 안에 드는지 확인하세요",
+		"touch": "다음 웨이브 끝에 보스가 와요. 분홍 선이 보스가 지나갈 길이에요. 그 길이 사거리 안에 드는지 확인하세요"},
 	{"id": "ley", "ch": 2, "rest": 4, "when": "rest", "name": "기맥",
 		"pc": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 가운데 그림에 따라 피해·공격 속도·사거리·반응 피해가 늘어요",
 		"touch": "청록 고리(기맥) 위로 오브젝트 하나를 옮기세요. 가운데 그림에 따라 피해·공격 속도·사거리·반응 피해가 늘어요"},
@@ -397,8 +391,11 @@ func _advance() -> void:
 
 
 func _ok() -> void:
-	if step().get("id", "") == "goal":
-		_advance()
+	match step().get("id", ""):
+		"goal":
+			_advance()
+		"preview":
+			flags["ok"] = true  # 보스 길을 확인했다 (방향 돌리기 단계였던 것, 2026-12-14 자동 조준)
 
 
 ## 지금 단계를 해낼 수 있는 때인가 (그 쉬는 시간·웨이브·특성 화면).
@@ -438,16 +435,12 @@ func is_done() -> bool:
 			return m.towers.get_child_count() > 0 or m.phase != m.Phase.CHOOSE
 		"place":
 			return m.towers.get_child_count() > 0 or m.phase == m.Phase.AIM and m.interaction_system.moving == null
-		"aim":
-			return m.towers.get_child_count() > 0
 		"wave1":
 			return m.wave >= 1 and m.phase != m.Phase.WAVE
 		"move":
 			return not m.interaction_system.dragging and m.interaction_system.press_t == null and _moved() > 40.0
-		"turn":
-			return m.phase != m.Phase.AIM and m.interaction_system.moving == null and _turned() > 0.35
 		"preview":
-			return m.phase != m.Phase.AIM and m.interaction_system.moving == null and (_turned() > 0.35 or (_turned() > 0.02 or flags.has("aimed")) and _aims_boss())
+			return flags.has("ok")
 		"zoom":
 			return absf(m.view_zoom - base["zoom"]) > 0.2 or (m.view_pan - base["pan"]).length() > 40.0
 		"stack":
@@ -506,23 +499,6 @@ func _moved() -> float:
 		if not b.is_empty():
 			best = maxf(best, tw.position.distance_to(b[0]))
 	return best
-
-
-func _turned() -> float:
-	var best := 0.0
-	for tw in m.towers.get_children():
-		var b: Array = base["tw"].get(tw.get_instance_id(), [])
-		if not b.is_empty():
-			best = maxf(best, absf(tw.dir.angle_to(b[1])))
-	return best
-
-
-## 오브젝트 하나가 보스 길(중앙에서 240 떨어진 곳) 쪽을 겨누나.
-func _aims_boss() -> bool:
-	if m.boss_plan.is_empty():
-		return true
-	var q: Vector2 = m.viewport_system.core() + Vector2.from_angle(m.boss_plan["a"]) * 240.0
-	return m.towers.get_children().any(func(tw): return absf(tw.dir.angle_to(q - tw.position)) < 0.4)
 
 
 func _reso_pair() -> bool:
@@ -675,14 +651,6 @@ func _do_skip(instant: bool) -> void:
 		"place":
 			_pick(s["card"])
 			m.interaction_system._place_card_at(_spot(SPOT_FIRE), true)
-		"aim":
-			if m.phase == m.Phase.AIM:
-				m.picked = STEPS[1]["card"]
-				m.interaction_system._place_tower(m.place_pos, _lane_dir(m.place_pos, 0.0))
-				m.sfx.play("place")
-				m.cards_system._after_place()
-			elif m.towers.get_child_count() == 0:
-				_put(STEPS[1]["card"], _spot(SPOT_FIRE), 0.0)
 		"wave1":
 			_instant_wave() if instant or m.phase != m.Phase.WAVE else _clear_wave()
 		"move":
@@ -690,19 +658,8 @@ func _do_skip(instant: bool) -> void:
 			if f:
 				f.position = _spot(SPOT_MOVE)
 				f.queue_redraw()
-		"turn":
-			var f := _first(Elem.FIRE)
-			if f:
-				f.set_attack_direction(f.dir.rotated(-0.5))
-				f.queue_redraw()
 		"preview":
-			var f := _first(Elem.FIRE)
-			if f and not m.boss_plan.is_empty():
-				f.set_attack_direction(_lane_dir(f.position, m.boss_plan["a"]))
-			elif f:
-				f.set_attack_direction(f.dir.rotated(0.5))
-			if f:
-				f.queue_redraw()
+			flags["ok"] = true
 		"stack":
 			var f := _first(Elem.FIRE)
 			if f:
@@ -1029,7 +986,7 @@ func _refresh() -> void:
 	var hgt := 52.0 if m.viewport_system._phone() else 32.0
 	for b in [btn_skip, btn_all, btn_ok]:
 		b.custom_minimum_size = Vector2(64.0 if m.viewport_system._phone() else 0.0, hgt)
-	btn_ok.visible = s.get("id", "") == "goal"
+	btn_ok.visible = s.get("id", "") in ["goal", "preview"]
 	if s.is_empty() or s["id"] == "end":
 		return
 	head.text = PatchNotes.kr_keep("단계 %d/%d · %s · %s" % [idx + 1, STEPS.size(), CHAPTERS[s["ch"]], s["name"]])  # 폰에서 두 줄로 접힐 때 낱말 중간에서 끊기지 않게
@@ -1070,7 +1027,7 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_TAB and not m.title_label.visible:
 			skip_step()
 			get_viewport().set_input_as_handled()
-		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and step().get("id", "") == "goal":
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and step().get("id", "") in ["goal", "preview"]:
 			_ok()
 			get_viewport().set_input_as_handled()
 
@@ -1140,14 +1097,6 @@ func _draw_marks() -> void:
 				_hand(_ui_rect(btn).get_center(), sp)
 			else:
 				_hand(sp)
-		"aim":
-			if m.phase == m.Phase.AIM:
-				var a := _world_to_ui(m.place_pos)
-				var b := _world_to_ui(m.place_pos + Vector2.from_angle(m.lanes[0] if not m.lanes.is_empty() else 0.0) * 120.0)
-				_ring(b, 18.0)
-				_hand(a, b)
-				if m.interaction_system._ok_btn_on():
-					_box(m.aim_ok_btn)
 		"wave1":
 			if m.phase == m.Phase.READY:
 				_box(m.start_btn)
@@ -1158,17 +1107,11 @@ func _draw_marks() -> void:
 				var b := _world_to_ui(_spot(SPOT_MOVE))
 				_ring(b, 26.0 * z)
 				_hand(a, b)
-		"turn", "preview":
-			var f := _first(Elem.FIRE)
-			if f:
-				var a := _world_to_ui(f.position)
-				_ring(a, 24.0 * z)
-				var tgt: Vector2 = f.position + f.dir.rotated(0.8) * 110.0
-				if s["id"] == "preview" and not m.boss_plan.is_empty():
-					tgt = m.viewport_system.core() + Vector2.from_angle(m.boss_plan["a"]) * 240.0
-				_hand(a, _world_to_ui(tgt))
-				if m.interaction_system._ok_btn_on():
-					_box(m.aim_ok_btn)
+		"preview":
+			# 보스가 지나갈 길(중앙에서 240)을 짚고 [확인]을 강조한다
+			if not m.boss_plan.is_empty():
+				_ring(_world_to_ui(m.viewport_system.core() + Vector2.from_angle(m.boss_plan["a"]) * 240.0), 24.0 * z, Color(1, 0.55, 0.85))
+			_box(btn_ok)
 		"zoom":
 			var c := _world_to_ui(m.viewport_system.core())
 			if _touch():

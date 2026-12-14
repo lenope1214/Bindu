@@ -127,7 +127,7 @@ func _draw_tooltip() -> void:
 	var maxw := minf(620.0 * z, _right_limit() - 24.0)  # 이보다 긴 줄은 접는다 (속성이 많으면 화면 밖으로 나가던 것)
 	var lines: Array = []  # [글자, 색]
 	var head := t.title()
-	var tip := "(클릭: 선택 · 한 번 더 클릭: 방향 · 끌기: 옮기기)" if session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] and not session.perk_mode else ""
+	var tip := ("(클릭: 선택 · 한 번 더 클릭: 방향 · 끌기: 옮기기)" if Tower.dir_edit() else "(클릭: 선택 · 끌기: 옮기기)") if session.phase in [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY] and not session.perk_mode else ""
 	# Shift를 누르고 있으면 공격력·공격 속도·사거리 같은 수치를 자세히
 	var detail := _tip_detail_on() and not touch_move
 	tip = session.ui_layout_system._th(tip)

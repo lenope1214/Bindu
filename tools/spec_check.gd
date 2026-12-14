@@ -1131,15 +1131,16 @@ func _auto_default() -> void:
 	walker.speed = 60.0
 	walker.step(0.1)
 	var walk_ok := walker.walk_vel.is_equal_approx(Vector2(0, -60))
-	# 지키는 곳 먼저: 중앙에 가장 가까운 구체, 중앙까지 거리가 비슷하면(aim_band) 정한 방향 쪽, 회랑은 문까지 가로 거리
+	# 지키는 곳 먼저: 중앙에 가장 가까운 구체, 중앙까지 거리가 비슷하면(aim_band) 앞쪽(중앙에서 바깥) 구체, 회랑은 문까지 가로 거리.
+	# 저장된 방향(dir)은 더는 고르기에 쓰지 않는다 (2026-12-14 방향 조작 제거)
 	_clear()
 	var cc: Vector2 = main.viewport_system.center()
 	t = _tower(cc + Vector2(150, 0), Elem.WIND, 1, Vector2.UP)
-	var near_core := _orb(cc + Vector2(0, 60), 1000.0)  # 중앙 60, 방향 밖
-	var near_tower := _orb(cc + Vector2(150, -150), 1000.0)  # 정한 방향 바로 앞이지만 중앙 212
+	var near_core := _orb(cc + Vector2(0, 170), 1000.0)  # 중앙 170, 앞쪽 밖
+	var near_tower := _orb(cc + Vector2(150, -90), 1000.0)  # 중앙 175(차 5), 저장된 방향(위) 바로 앞이지만 앞쪽(오른쪽) 밖
 	t._update_aim([near_tower, near_core], 0.016)
-	var pref_ok := t.reflex_target == near_core
-	var front_tie := _orb(cc + Vector2(100, -60), 1000.0)  # 중앙 117(차 57 < aim_band), 방향 40도 안
+	var pref_ok := t.reflex_target == near_core and t.face().is_equal_approx(Vector2.RIGHT)
+	var front_tie := _orb(cc + Vector2(220, 20), 1000.0)  # 중앙 221(차 51 < aim_band), 앞쪽 16도
 	t._update_aim([near_tower, near_core, front_tie], 0.016)
 	pref_ok = pref_ok and t.reflex_target == front_tie
 	Rules.tune["aim_pref"] = 0.0
@@ -1152,7 +1153,7 @@ func _auto_default() -> void:
 	var line_b := _orb(Vector2(gate + 300, cc.y), 1000.0)
 	pref_ok = pref_ok and is_equal_approx(t.goal_dist(line_a), 40.0) and t.goal_dist(line_b) > t.goal_dist(line_a)
 	Meta.map_id = "plain"
-	ok("MOD-13", pref_ok, "자동 조준 지키는 곳 먼저: 중앙에 가까운 구체 우선, 비슷하면 정한 방향 쪽, aim_pref 0이면 방향 무시, 회랑은 문까지 가로 거리")
+	ok("MOD-13", pref_ok, "자동 조준 지키는 곳 먼저: 중앙에 가까운 구체 우선, 비슷하면 앞쪽(중앙에서 바깥) 구체, 저장된 방향 무시, aim_pref 0이면 앞쪽 무시, 회랑은 문까지 가로 거리")
 	ok("MOD-13", pool_ok and aim_ok and save_ok, "자동 조준 기본: 카드·도감 분모에서 빠짐, 강화 없이 후방·화면 끝 조준, 감산 없음, 혼불 제외, 예전 저장의 카드 버림")
 	ok("MOD-13", lead_ok and walk_ok, "자동 조준 예측: 탄 속도로 만나는 곳을 앞질러 겨눔, 바로 닿는 공격·aim_lead 0은 지금 자리, 구체 걸음 속도 기록")
 	_clear()
@@ -2493,14 +2494,14 @@ func _maps() -> void:
 		lane_txt += " %s 들어옴 %.1f초 이내, 도착 %.1f~%.1f초" % [mid, ins.max(), lo_t, hi_t]
 	ok("WAVE-13", lane_ok, "진입 시간 맞추기:" + lane_txt)
 
-	# 십자로: 길 위에서 길 따라 겨누면 피해 +25%, 길 밖·가로로 겨누면 그대로
+	# 십자로: 길 위에 놓으면 피해 +25% (자동 조준이 기본이라 저장된 방향은 보지 않음), 길 밖은 그대로
 	_map_on("cross")
 	var u := Vector2.from_angle(main.lanes[0])
 	var on_t := _tower(c + u * 200.0, Elem.FIRE, 1, u)
 	var cross_t := _tower(c + u * 330.0, Elem.FIRE, 1, u.orthogonal())
 	var off_t := _tower(c + u.rotated(PI / 4) * 200.0, Elem.FIRE, 1, u)
-	var ratio: float = on_t.dmg_factor() / cross_t.dmg_factor()
-	ok("MAPX-04", on_t.on_lane() and not cross_t.on_lane() and not off_t.on_lane() and is_equal_approx(ratio, 1.0 + Rules.t("map_cross_dmg")), "십자로: 길목에서 길 따라 겨눈 오브젝트 피해 x%.2f" % ratio)
+	var ratio: float = on_t.dmg_factor() / off_t.dmg_factor()
+	ok("MAPX-04", on_t.on_lane() and cross_t.on_lane() and not off_t.on_lane() and is_equal_approx(ratio, 1.0 + Rules.t("map_cross_dmg")), "십자로: 길목 위 오브젝트 피해 x%.2f (저장된 방향 무관)" % ratio)
 
 	# 폭풍: 진입 방향으로 정해지는 바람, 순풍 탄 +30% / 역풍 -15%
 	_map_on("storm")
@@ -3533,8 +3534,8 @@ func _meta_misc() -> void:
 	dock._update_side()
 	dock.tick()
 	var selection_status: bool = main.hint.visible and main.patchlog_system._kr_keep("오브젝트 1개 선택") in main.hint.text
-	var click_selects: bool = main.interaction_system.selected == [dt] and main.interaction_system.moving == null and main.phase == main.Phase.READY and dock.direction_btn.visible
-	# 선택 없이 끌어 놓아도 선택·상세를 열고, 다음 클릭은 선택 유지(방향 편집은 [방향 변경]·E).
+	var click_selects: bool = main.interaction_system.selected == [dt] and main.interaction_system.moving == null and main.phase == main.Phase.READY and not dock.direction_btn.visible and not "방향" in dock.operation_text()
+	# 선택 없이 끌어 놓아도 선택·상세를 열고, 다음 클릭은 선택 유지 (자동 조준이 기본이라 방향 편집 없음, 2026-12-14).
 	main.interaction_system.selected.clear()
 	dock.inspected_tower = null
 	var drag_origin: Vector2 = dt.position
@@ -3564,7 +3565,7 @@ func _meta_misc() -> void:
 		main.interaction_system.selected.assign(picked_group)
 		main.interaction_system.pointer_position = right.position
 		main.interaction_system._unhandled_input(right)
-		right_ok = right_ok and main.phase == main.Phase.AIM and main.interaction_system.moving == dt and main.interaction_system.aim_right
+		right_ok = right_ok and main.phase == main.Phase.READY and main.interaction_system.moving == null and not main.interaction_system.aim_right
 		main.interaction_system.aim_right = false
 		main.interaction_system._cancel_step()
 	main.interaction_system._select_tower(dt)
@@ -3574,9 +3575,9 @@ func _meta_misc() -> void:
 	right_ok = right_ok and main.interaction_system.selected.is_empty() and main.phase == main.Phase.READY
 	main.interaction_system._select_tower(dt)
 	main.interaction_system.pointer_position = main.get_canvas_transform() * dt.position
-	ok("UI-05", right_ok, "선택 유무와 무관하게 오브젝트 우클릭은 조준 우선, 빈 곳은 선택 해제")
+	ok("UI-05", right_ok, "오브젝트 우클릭은 방향 편집으로 들어가지 않음(자동 조준), 빈 곳은 선택 해제")
 	var original_dir: Vector2 = dt.dir
-	# 이미 선택한 오브젝트를 한 번 더 눌러도 선택 유지(방향 편집으로 들어가지 않음), E는 방향 편집
+	# 이미 선택한 오브젝트를 한 번 더 눌러도 선택 유지, E도 방향 편집으로 들어가지 않음 (자동 조준이 기본)
 	main.interaction_system.press_t = dt
 	main.interaction_system.dragging = false
 	main.interaction_system._release_press()
@@ -3585,10 +3586,9 @@ func _meta_misc() -> void:
 	key_e.keycode = KEY_E
 	key_e.pressed = true
 	main.interaction_system._keyboard_input(key_e)
-	var e_edits: bool = main.phase == main.Phase.AIM and main.interaction_system.moving == dt
-	main.interaction_system._cancel_step()
+	var e_edits: bool = main.phase == main.Phase.READY and main.interaction_system.moving == null
 	tap_again = tap_again and e_edits and main.phase == main.Phase.READY and dt.dir == original_dir and main.interaction_system.selected == [dt]
-	# 선택한 오브젝트 위에서 Alt+휠: 15도씩 돌리기, 수정키 없는 휠·선택 안 한 오브젝트 위·전투 중이면 확대
+	# 휠은 언제나 확대: Alt+휠도 방향을 돌리지 않음 (자동 조준이 기본)
 	var was_touch_w: bool = main.touch_ui
 	main.touch_ui = false
 	var wheel := InputEventMouseButton.new()
@@ -3599,7 +3599,7 @@ func _meta_misc() -> void:
 	var a0: float = dt.dir.angle()
 	var wheel_plain_zooms: bool = not main.interaction_system._wheel_turn(wheel) and is_equal_approx(dt.dir.angle(), a0)
 	wheel.alt_pressed = true
-	var wheel_turns: bool = wheel_plain_zooms and main.interaction_system._wheel_turn(wheel) and absf(angle_difference(a0, dt.dir.angle()) + deg_to_rad(-15.0)) < 0.01
+	var wheel_turns: bool = wheel_plain_zooms and not main.interaction_system._wheel_turn(wheel) and is_equal_approx(dt.dir.angle(), a0)
 	main.phase = main.Phase.WAVE
 	var wheel_wave_zooms: bool = not main.interaction_system._wheel_turn(wheel)
 	main.phase = main.Phase.READY
@@ -3609,11 +3609,18 @@ func _meta_misc() -> void:
 	main.touch_ui = was_touch_w
 	dt.set_attack_direction(original_dir)
 	tap_again = tap_again and wheel_turns and wheel_wave_zooms and wheel_unselected_zooms
-	dock.direction_btn.pressed.emit()
+	main.interaction_system._edit_selected_direction()
 	dock.tick()
-	var edit_status: bool = main.hint.visible and main.patchlog_system._kr_keep("방향 편집 중") in main.hint.text
-	var edits_selected: bool = main.phase == main.Phase.AIM and main.interaction_system.moving == dt
+	var edit_status: bool = main.hint.visible and not "방향" in main.hint.text
+	var edits_selected: bool = main.phase == main.Phase.READY and main.interaction_system.moving == null
+	# 서버 패치로 자동 조준을 끄면(auto_aim 0) 예전 방향 편집이 돌아온다
+	Rules.tune["auto_aim"] = 0.0
+	main.interaction_system._keyboard_input(key_e)
+	dock._update_side()
+	var off_edits: bool = main.phase == main.Phase.AIM and main.interaction_system.moving == dt
 	main.interaction_system._cancel_step()
+	Rules.tune["auto_aim"] = Rules.DEFAULTS["auto_aim"]
+	edits_selected = edits_selected and off_edits and main.phase == main.Phase.READY
 	var cancel_restores: bool = main.phase == main.Phase.READY and main.interaction_system.selected == [dt] and dt.dir == original_dir and dock.inspected_tower == dt
 	main.phase = main.Phase.CHOOSE
 	main.cards_hidden = true
@@ -3649,7 +3656,7 @@ func _meta_misc() -> void:
 	main.phase = old_phase
 	main.guide_label.visible = status_guide_visible
 	ok("UI-35", selection_status and edit_status and carry_status and touch_status and deleted_selection and state_before_guide and guide_priority, "선택·편집·카드 상태 %s/%s/%s · 터치 %s · 삭제 %s" % [selection_status, edit_status, carry_status, touch_status, deleted_selection])
-	ok("UI-05", click_selects and wave_readonly and edits_selected and cancel_restores and finished_clean and tap_again, "클릭은 선택, 한 번 더 누르기·[방향 변경]으로 방향 편집·취소 복원, 휠 15도 %s, 전투 중 읽기 전용" % tap_again)
+	ok("UI-05", click_selects and wave_readonly and edits_selected and cancel_restores and finished_clean and tap_again, "클릭은 선택, 방향 편집(한 번 더 누르기·E·[방향 변경]·Alt+휠·우클릭) 없음 %s, 자동 조준 끄면 E 방향 편집 %s, 전투 중 읽기 전용" % [tap_again, edits_selected])
 	# UI-36: 점수 줄 칩 밑에 깔린 오브젝트는 점수 줄이 막지 않는다
 	var hud_ok := true
 	if main.hud.is_visible_in_tree() and main.hud.size.x > 40.0:
@@ -4508,7 +4515,7 @@ func _tutorial() -> void:
 
 ## 플레이 튜토리얼 (흐름 전체는 tools/run.sh tutplay)
 func _tut_play() -> void:
-	# TUT-07: 4장 23단계, 장 첫 단계, 카드 단계의 카드가 실제 카드, 쉬는 시간 고르는 수, 정해진 길목
+	# TUT-07: 4장 21단계, 장 첫 단계, 카드 단계의 카드가 실제 카드, 쉬는 시간 고르는 수, 정해진 길목
 	var ids := {}
 	var bad := []
 	for i in TutPlay.STEPS.size():
@@ -4529,7 +4536,7 @@ func _tut_play() -> void:
 	var lanes: bool = TutPlay.lanes_for(1) == [0.0] and TutPlay.lanes_for(3).size() == 2 and TutPlay.lanes_for(6).size() == 3
 	_fresh(1)
 	_tower(main.viewport_system.core() + Vector2(170, 0))
-	tp.idx = 7  # 속성 겹치기
+	tp.idx = 5  # 속성 겹치기
 	var water := {"type": "elem", "e": Elem.WATER, "lv": 1}
 	var offer: Array = tp.offer([{"type": "elem", "e": Elem.ICE, "lv": 1}, {"type": "elem", "e": Elem.EARTH, "lv": 1}, water])
 	var fixed: bool = offer.size() == 3 and offer[1] == water and tp.want_card() == water
@@ -4539,7 +4546,7 @@ func _tut_play() -> void:
 	main.picked = {}
 	_clear()
 	tp.free()
-	ok("TUT-07", TutPlay.STEPS.size() == 23 and ids.size() == 23 and TutPlay.CHAPTERS.size() == 4 and bad.is_empty() and picks and lanes and fixed and refuse and place_ok and not ids.has("path") and not ids.has("garden"),
+	ok("TUT-07", TutPlay.STEPS.size() == 21 and ids.size() == 21 and TutPlay.CHAPTERS.size() == 4 and bad.is_empty() and picks and lanes and fixed and refuse and place_ok and not ids.has("path") and not ids.has("garden"),
 		"단계 %d·장 %d, 문제 %s, 고르는 수 %s, 길목 %s, 정해진 카드·흐린 카드 %s·%s, 놓을 곳 %s" % [ids.size(), TutPlay.CHAPTERS.size(), str(bad), picks, lanes, fixed, refuse, place_ok])
 	# TUT-08: 단계마다 이름·글, 터치 글엔 키·클릭 말 없음, 안내 칸 버튼
 	var words := []
@@ -4573,7 +4580,7 @@ func _tut_play() -> void:
 	var closed: bool = not main.tut.visible
 	main.tut.play_requested.disconnect(cb)
 	main.tut.play_requested.connect(main.onboarding_system._play_tutorial)
-	var starts: bool = TutPlay.CH_START == [0, 7, 16, 21]
+	var starts: bool = TutPlay.CH_START == [0, 5, 14, 19]
 	ok("TUT-09", row == 5 and chosen and skip_btn and closed and starts, "목록 맨 위 %d개, 3장 버튼 → 장 %d, 첫 소개 [건너뛰기] %s·닫힘 %s" % [row, asked[0], skip_btn, closed])
 	# TUT-10: 연습 판 설정 바꾸기·되돌리기, 저장은 원래 값, 이어하기·업적 없음
 	var keep := [Meta.map_id, Meta.rules, Array(Meta.modes), Meta.skill_set, Meta.skip_n]

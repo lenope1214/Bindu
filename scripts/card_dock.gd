@@ -769,7 +769,7 @@ func tick() -> void:
 	select_all_btn.disabled = gift_waiting
 	group_direction_btn.disabled = gift_waiting or not game.interaction_system.selected.any(func(t): return game.multiplayer_system._mine(t))
 	select_all_btn.visible = game.towers.get_child_count() > 1
-	group_direction_btn.visible = edit_tools.visible and not game.interaction_system.selected.is_empty()
+	group_direction_btn.visible = Tower.dir_edit() and edit_tools.visible and not game.interaction_system.selected.is_empty()
 	review_btn.visible = not game.leak_log.is_empty()
 	if edit_tools.visible and game.hint.visible and edit_tools.get_rect().intersects(game.hint.get_rect()):
 		game.hint.position.y = edit_tools.position.y - game.hint.size.y - 8
@@ -854,7 +854,7 @@ func operation_text() -> String:
 		game.Phase.CHOOSE, game.Phase.READY, game.Phase.WAVE:
 			if not game.interaction_system.selected.is_empty():
 				var again := ""
-				if game.phase != game.Phase.WAVE:
+				if game.phase != game.Phase.WAVE and Tower.dir_edit():
 					again = "방향 변경 버튼 · " if game.touch_ui else "E: 방향 · Alt+휠: 회전 · "
 				return "오브젝트 %d개 선택 · %s%s" % [game.interaction_system.selected.size(), again, "빈 곳을 눌러 해제" if game.touch_ui else "Esc 해제"]
 	return ""
@@ -899,7 +899,7 @@ func _update_side() -> void:
 	if not reading_card.is_empty() and (game.phase != game.Phase.CHOOSE or not reading_card in game.offer):
 		reading_card = {}
 		reading_return_cards = false
-	direction_btn.visible = not game.get_tree().paused and game.phase in [game.Phase.CHOOSE, game.Phase.READY] and not game.interaction_system.selected.is_empty()
+	direction_btn.visible = Tower.dir_edit() and not game.get_tree().paused and game.phase in [game.Phase.CHOOSE, game.Phase.READY] and not game.interaction_system.selected.is_empty()
 	if inspector_dismissed:
 		side.hide()
 		return
