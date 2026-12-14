@@ -639,7 +639,7 @@ func burst(pos: Vector2, col: Color, n: int, spd: float) -> void:
 var fx_rng := RandomNumberGenerator.new()  # 꾸밈 전용 난수 (게임 난수 순서를 바꾸지 않게)
 
 
-## 맞은 자리 불티 (꾸밈: 효과 끄기·x8부터 안 만듦, x4는 절반). dir = 맞은 쪽에서 튀어 나가는 방향
+## 맞은 자리 불티: 짧은 빛살 (꾸밈: 효과 끄기·x8부터 안 만듦, x4는 절반). dir = 맞은 쪽에서 튀어 나가는 방향
 func hit_sparks(pos: Vector2, dir: Vector2, col: Color, crit: bool) -> void:
 	var session: BinduSession = self.session
 	var sp: float = session.game_speed
@@ -651,41 +651,55 @@ func hit_sparks(pos: Vector2, dir: Vector2, col: Color, crit: bool) -> void:
 	var c := col.lerp(Color(1, 1, 0.85), 0.5) if crit else col.lightened(0.15)
 	for i in n:
 		var a := dir.angle() + (fx_rng.randf_range(-0.7, 0.7) if not crit else i * TAU / n + fx_rng.randf_range(-0.2, 0.2))
-		session.particles.append([pos, Vector2.from_angle(a) * fx_rng.randf_range(110.0, 190.0) * (1.4 if crit else 1.0), fx_rng.randf_range(0.15, 0.25), c, fx_rng.randf_range(1.8, 2.6)])
+		session.particles.append([pos, Vector2.from_angle(a) * fx_rng.randf_range(110.0, 190.0) * (1.4 if crit else 1.0), fx_rng.randf_range(0.15, 0.25), c, fx_rng.randf_range(1.8, 2.6), "ray"])
+	if crit:
+		session.particles.append([pos - dir * 6.0, Vector2.ZERO, 0.25, Color(1, 1, 0.85), 8.0, "ring", 0.25])
 
 
-## 처치 연출: 지금 파편(burst)에 더해 마지막 상태 따라 불 = 재·불씨가 위로, 얼음 = 빠른 조각, 독 = 번지는 얼룩, 전기 = 노란 불꽃.
-## 꾸밈 (효과 끄기면 안 만듦). x8부터는 보스와 4마리 중 1마리만
+## 처치 연출 (꾸밈, 효과 끄기면 없음, x8부터는 보스와 4마리 중 1마리만). 이미 나온 파편(burst, 게임 난수)의 모양을
+## 마지막 상태 따라 바꾸고 몇 개 더한다: 불 = 위로 날리는 재·불씨, 얼음 = 각진 조각, 독 = 번지는 얼룩, 전기 = 노란 빛살,
+## 그 밖 = 때린 색 빛살 + 퍼지는 고리. 파편 모양: "ray" 빛살, "shard" 각진 조각, "ring" 고리(마지막 칸 = 처음 수명)
 func death_fx(o: Orb) -> void:
 	var session: BinduSession = self.session
 	var sp: float = session.game_speed
-	if Meta.fx_off or session.particles.size() > 500:
-		return
-	if sp >= 7.9 and o.kind != Orb.Kind.BOSS and session.kills % 4 != 0:
+	if Meta.fx_off:
 		return
 	var p := o.position
+	var kind := "burn" if o.burn_t > 0.0 else "ice" if o.frozen_t > 0.0 or o.chill >= 1.0 else "poison" if o.poison_t > 0.0 \
+		else "elec" if o.hit_col.is_equal_approx(Elem.COLORS[Elem.ELECTRIC]) else "base"
+	# 방금 나온 파편(burst)의 모양 바꾸기
+	var shape: String = {"burn": "", "ice": "shard", "poison": "", "elec": "ray", "base": "ray"}[kind]
+	var n := 40 if o.kind == Orb.Kind.BOSS else 10
+	for i in range(session.particles.size() - 1, maxi(-1, session.particles.size() - 1 - n), -1):
+		var q: Array = session.particles[i]
+		if q.size() == 5 and q[0] == p and shape != "":
+			q.append(shape)
+	if session.particles.size() > 500 or (sp >= 7.9 and o.kind != Orb.Kind.BOSS and session.kills % 4 != 0):
+		return
 	var r := o.radius()
 	var m := 2 if o.kind == Orb.Kind.BOSS else 1
-	if o.burn_t > 0.0:
-		for i in 7 * m:
-			session.particles.append([p + Vector2(fx_rng.randf_range(-r, r) * 0.6, 0), Vector2(fx_rng.randf_range(-30, 30), fx_rng.randf_range(-170, -90)), fx_rng.randf_range(0.4, 0.7), Color(1.0, fx_rng.randf_range(0.45, 0.85), 0.15), fx_rng.randf_range(1.6, 2.8)])
-		for i in 5 * m:
-			session.particles.append([p + Vector2(fx_rng.randf_range(-r, r) * 0.5, fx_rng.randf_range(-r, r) * 0.3), Vector2(fx_rng.randf_range(-25, 25), fx_rng.randf_range(10, 40)), fx_rng.randf_range(0.4, 0.6), Color(0.2, 0.17, 0.16, 0.9), fx_rng.randf_range(2.5, 3.6)])
-	elif o.frozen_t > 0.0 or o.chill >= 1.0:
-		for i in 8 * m:
-			var a := i * TAU / (8 * m) + fx_rng.randf_range(-0.2, 0.2)
-			session.particles.append([p, Vector2.from_angle(a) * fx_rng.randf_range(220, 320), fx_rng.randf_range(0.25, 0.4), Color(0.85, 0.97, 1.0), fx_rng.randf_range(2.0, 3.2)])
-	elif o.poison_t > 0.0:
-		for i in 6 * m:
-			var a := fx_rng.randf() * TAU
-			session.particles.append([p + Vector2.from_angle(a) * r * 0.4, Vector2.from_angle(a) * fx_rng.randf_range(40, 90), fx_rng.randf_range(0.45, 0.65), Color(0.6, 0.88, 0.15, 0.55), fx_rng.randf_range(4.0, 6.0)])
-	elif o.hit_col.is_equal_approx(Elem.COLORS[Elem.ELECTRIC]):
-		for i in 6 * m:
-			session.particles.append([p, Vector2.from_angle(fx_rng.randf() * TAU) * fx_rng.randf_range(250, 380), fx_rng.randf_range(0.12, 0.2), Color(1.0, 1.0, 0.6), 2.0])
-	else:
-		# 그 밖: 때린 색 불티 몇 개 더
-		for i in 4 * m:
-			session.particles.append([p, Vector2.from_angle(fx_rng.randf() * TAU) * fx_rng.randf_range(160, 260), fx_rng.randf_range(0.2, 0.3), o.hit_col.lightened(0.2), 2.2])
+	match kind:
+		"burn":
+			for i in 7 * m:
+				session.particles.append([p + Vector2(fx_rng.randf_range(-r, r) * 0.6, 0), Vector2(fx_rng.randf_range(-30, 30), fx_rng.randf_range(-170, -90)), fx_rng.randf_range(0.4, 0.7), Color(1.0, fx_rng.randf_range(0.45, 0.85), 0.15), fx_rng.randf_range(1.6, 2.8)])
+			for i in 6 * m:
+				session.particles.append([p + Vector2(fx_rng.randf_range(-r, r) * 0.5, fx_rng.randf_range(-r, r) * 0.3), Vector2(fx_rng.randf_range(-40, 40), fx_rng.randf_range(-90, -30)), fx_rng.randf_range(0.5, 0.8), Color(0.28, 0.24, 0.22, 0.9), fx_rng.randf_range(2.0, 3.0), "shard"])
+			session.particles.append([p, Vector2.ZERO, 0.3, Color(1.0, 0.55, 0.2), r, "ring", 0.3])
+		"ice":
+			for i in 8 * m:
+				var a := i * TAU / (8 * m) + fx_rng.randf_range(-0.2, 0.2)
+				session.particles.append([p, Vector2.from_angle(a) * fx_rng.randf_range(220, 320), fx_rng.randf_range(0.3, 0.45), Color(0.85, 0.97, 1.0), fx_rng.randf_range(2.6, 3.6), "shard"])
+			session.particles.append([p, Vector2.ZERO, 0.25, Color(0.9, 0.98, 1.0), r, "ring", 0.25])
+		"poison":
+			for i in 6 * m:
+				var a := fx_rng.randf() * TAU
+				session.particles.append([p + Vector2.from_angle(a) * r * 0.4, Vector2.from_angle(a) * fx_rng.randf_range(40, 90), fx_rng.randf_range(0.45, 0.65), Color(0.6, 0.88, 0.15, 0.5), fx_rng.randf_range(4.0, 6.0)])
+			session.particles.append([p, Vector2.ZERO, 0.45, Color(0.6, 0.9, 0.2, 0.8), r * 0.8, "ring", 0.45])
+		"elec":
+			for i in 6 * m:
+				session.particles.append([p, Vector2.from_angle(fx_rng.randf() * TAU) * fx_rng.randf_range(250, 380), fx_rng.randf_range(0.12, 0.2), Color(1.0, 1.0, 0.6), 2.2, "ray"])
+		_:
+			session.particles.append([p, Vector2.ZERO, 0.25, o.hit_col.lerp(Color.WHITE, 0.4), r, "ring", 0.25])
 
 
 ## 보스가 부르는 빠른 부하.

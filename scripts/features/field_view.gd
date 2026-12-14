@@ -722,10 +722,10 @@ func _draw_fx(preview := false) -> void:
 		# 큰 장식 입자만 그린다. 원본과 난수는 보존한다.
 		for p in session.particles:
 			if p[4] >= 3.5:
-				session.fx_layer.draw_circle(p[0], p[4] * clampf(p[2] / 0.4, 0.2, 1.0), Color(p[3], p[3].a * fx_k))
+				_draw_particle(p)
 	else:
 		for p in session.particles:
-			session.fx_layer.draw_circle(p[0], p[4] * clampf(p[2] / 0.4, 0.2, 1.0), Color(p[3], p[3].a * fx_k))
+			_draw_particle(p)
 	for p in _popup_draw_rows():
 		var size := 22 if p[4] else 14
 		var a := clampf(p[2] / 0.3, 0.0, 1.0)
@@ -742,6 +742,30 @@ func _draw_fx(preview := false) -> void:
 	session.fx_layer.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_draw_tooltip()
 
+
+
+## 파편 하나: 기본 동그라미, 6번째 칸이 있으면 모양 (ray 빛살 · shard 각진 조각 · ring 퍼지는 고리)
+func _draw_particle(p: Array) -> void:
+	var ci := session.fx_layer
+	var col := Color(p[3], p[3].a * fx_k)
+	var sz: float = p[4] * clampf(p[2] / 0.4, 0.2, 1.0)
+	if p.size() < 6:
+		ci.draw_circle(p[0], sz, col)
+		return
+	var v: Vector2 = p[1]
+	var d := v.normalized() if v.length_squared() > 1.0 else Vector2.RIGHT
+	match p[5]:
+		"ray":
+			ci.draw_line(p[0] - d * p[4] * 3.0, p[0] + d * p[4], col, maxf(p[4] * 0.6, 1.2), true)
+		"shard":
+			var n := d.orthogonal()
+			var s: float = p[4]
+			ci.draw_colored_polygon(PackedVector2Array([p[0] + d * s * 1.8, p[0] + n * s * 0.6, p[0] - d * s * 1.2, p[0] - n * s * 0.6]), col)
+		"ring":
+			var u := 1.0 - clampf(p[2] / p[6], 0.0, 1.0)
+			ci.draw_arc(p[0], p[4] * (1.0 + u * 1.2), 0, TAU, 24, Color(col, col.a * 0.75 * (1.0 - u)), 2.0, true)
+		_:
+			ci.draw_circle(p[0], sz, col)
 
 
 ## 일식 화면 연출도 미리보기 전장 안에서 같은 진하기·시간으로 표시한다.

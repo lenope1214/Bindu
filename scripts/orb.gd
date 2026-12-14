@@ -963,6 +963,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * appear)
 	# 그림자
 	draw_circle(Vector2(3, 4), r, Color(0, 0, 0, 0.35))
+	if OrbLook.any(self):
+		OrbLook.under(self, self, r, appear)  # 몸 뒤: 화상 불꽃 혀·빛무리, 덩굴 뒤쪽, 메아리 잔상
 	var body := Color(0.85, 0.85, 0.9)
 	if BODY_COLORS.has(species):
 		body = BODY_COLORS[species]
