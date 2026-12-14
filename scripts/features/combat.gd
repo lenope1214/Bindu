@@ -53,7 +53,6 @@ func _sim_step(delta: float) -> void:
 	elif session.to_spawn == 0 and session.mp_extra_left == 0 and _alive_count(session.orbs) == 0:
 		session.combo_hold = true  # 쉬는 시간·카드 고르기 동안 콤보가 끊기지 않게
 		_log_wave()
-		Vary.wave_done(session.wave, session.multiplayer_system._my_towers())
 		session.progression_system._achieve("first")
 		Ach.on_wave_clear(session.wave, session.wave_dmg, session.core_hp, session.core_max)
 		session.progression_system._ach_check()

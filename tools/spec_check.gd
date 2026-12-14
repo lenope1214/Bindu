@@ -2264,36 +2264,19 @@ func _vary() -> void:
 	Vary.event = {}
 	ok("VARY-02", none_yet and planned and active and ecl and gold and shell, "이벤트: 9웨이브 뒤 예고, 10웨이브 뒤 시작해 10웨이브, 일식 빛 x0.6, 황금 점수 x2, 굳은 껍질 모두 굳셈")
 
-	Vary.new_run(true)
-	var soul := Tower.new()
-	soul.elements = {Elem.SOUL: 3}
-	soul.pattern = "wisp"
-	soul.dealt = 900.0
-	var fire := Tower.new()
-	fire.elements = {Elem.FIRE: 1}
-	fire.pattern = "shot"
-	fire.dealt = 100.0
-	for w in range(20, 29):
-		Vary.wave_done(w, [soul, fire])
-	var before_ok: bool = Vary.adapt_el.is_empty()
-	for w in range(29, 60):
-		Vary.wave_done(w, [soul, fire])
+	# 적응 구체 제거(2026-12-14): 예전 저장의 적응 저항(ae·ap)을 읽어도 피해 배율은 그대로, 저장·서버 기록에도 없음
+	Vary.load_from({"on": true, "ae": [[Elem.SOUL, 0.2]], "ap": [["wisp", 0.2]], "hist": []})
 	var top_mul := Vary.tower_mul({Elem.SOUL: 3}, "wisp")
-	var other_mul := Vary.tower_mul({Elem.FIRE: 1}, "shot")
-	ok("VARY-03", before_ok and is_equal_approx(top_mul, 0.8) and is_equal_approx(other_mul, 1.0) and Vary.adapt_text() != "", "적응 구체: 30웨이브부터 1위 속성·공격방식에 저항, 합쳐 최대 20%%(%.2f), 나머지는 그대로" % top_mul)
-	soul.free()
-	fire.free()
+	ok("VARY-03", Vary.on and is_equal_approx(top_mul, 1.0) and not Vary.save().has("ae") and not Vary.record().has("adapt"), "적응 구체 없음: 많이 쓴 속성·공격방식도 피해 그대로(%.2f)" % top_mul)
 
 	Vary.new_run(true)
 	Vary.rest(9)
-	Vary.adapt_el = {Elem.SOUL: 0.1}
-	Vary.adapt_pt = {"wisp": 0.06}
 	var saved := Vary.save()
-	var want := [Vary.sealed.duplicate(true), Vary.next_event.duplicate(true), Vary.adapt_el.duplicate(), Vary.adapt_pt.duplicate()]
+	var want := [Vary.sealed.duplicate(true), Vary.next_event.duplicate(true)]
 	Vary.load_from(JSON.parse_string(JSON.stringify(saved)))
-	var got := [Vary.sealed, Vary.next_event, Vary.adapt_el, Vary.adapt_pt]
+	var got := [Vary.sealed, Vary.next_event]
 	ok("VARY-04", Vary.on and got == want,  # 내용 비교 (JSON을 거치면 사전 키 순서가 바뀌어 str 비교는 판마다 흔들렸다)
-		"이어하기: 봉인·예고 이벤트·적응 저항이 저장 후 그대로")
+		"이어하기: 봉인·예고 이벤트가 저장 후 그대로")
 	main.tutor = true
 	Vary.new_run(main.mp_mode == "" and not main.tutor)
 	var tut_off := not Vary.on

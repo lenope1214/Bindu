@@ -33,8 +33,6 @@ func _initialize():
 			Vary.new_run(true)
 			Vary.event = {"id": "eclipse", "el": {Elem.LIGHT: 0.6, Elem.DARK: 1.4}, "pt": {}}
 			Vary.next_event = {"id": "form", "el": {}, "pt": {"wisp": 0.6, "wall": 1.4, "spray": 1.4}}
-			Vary.adapt_el = {Elem.SOUL: 0.12}
-			Vary.adapt_pt = {"wisp": 0.08}
 			main.wave = 39
 			main.waves_system._roll_lanes()
 			main.phase = main.Phase.READY

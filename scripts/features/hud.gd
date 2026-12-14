@@ -631,12 +631,7 @@ func _update_hud(force := false) -> void:
 			vl.append(["다음 이벤트 %s: %s" % [Vary.ename(Vary.next_event), Vary.edesc(Vary.next_event)], D])
 		if Vary.count() > 0:
 			vl.append(["봉인: " + Vary.sealed_text(), D])
-		var ad := Vary.adapt_text()
-		if ad != "":
-			vl.append(["적응 구체: " + ad, Color(1, 0.75, 0.6)])
 		var txt := Vary.ename(Vary.event) if not Vary.event.is_empty() else ("봉인 %d" % Vary.count() if Vary.count() > 0 else "판 흐름")
-		if ad != "":
-			txt += " · 적응"
 		items.append(["tag", vc, txt, vc, vl, false])
 	if MapRule.on():
 		# 맵 규칙·친화 카드 (시험): 칩은 규칙 이름, 말풍선에 규칙과 친화

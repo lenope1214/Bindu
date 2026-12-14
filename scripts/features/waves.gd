@@ -174,9 +174,6 @@ func _update_preview() -> void:
 			info_l.append(["웨이브 %d 뒤 이벤트 %s: %s" % [nw, Vary.ename(Vary.next_event), Vary.edesc(Vary.next_event)], vc])
 		if Vary.count() > 0:
 			info_l.append(["봉인: " + Vary.sealed_text(), vc])
-		var ad := Vary.adapt_text()
-		if ad != "":
-			info_l.append(["적응 구체 (많이 쓴 것에 저항): " + ad, vc])
 	session.wave_info = info_l
 	session.wave_kinds = kinds
 	if session.wave == 0:
