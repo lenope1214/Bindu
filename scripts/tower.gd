@@ -1446,60 +1446,60 @@ func dice_avg() -> float:
 	return lo + (mid - lo) * Rules.t("dice_mid") + (1.0 - mid) * Rules.dice_top
 
 
-## 다중 발사 방향들 (가운데 기준 0.22라디안 간격). 옆 간격은 lanes()와 같은 순서.
+## 다중 발사 방향들. 옆 간격은 lanes()와 같은 순서 (spread_slots 참고).
 func dirs() -> Array:
 	var out := []
-	for k in spread_ks(shots()):
-		out.append(aim.rotated(spread_a(k)))
+	for sl in spread_slots(shots(), _wing_side):
+		out.append(aim.rotated(sl.x))
 	return out
 
 
 ## 다중 발사 한 발마다 쏘는 자리 옆 간격 (dirs()와 같은 순서, 오브젝트 기준 위치 차이)
 func lanes() -> Array:
 	var out := []
-	for k in spread_ks(shots()):
-		out.append(aim.orthogonal() * spread_lane(k))
+	for sl in spread_slots(shots(), _wing_side):
+		out.append(aim.orthogonal() * sl.y)
 	return out
 
 
 ## 다중 발사 발 수. 소수 몫(도파민 규칙의 감쇠 등)은 확률로 한 발 더라, 같은 프레임 안에서는 한 번만 굴린다.
 ## 예전엔 dirs()와 lanes()가 따로 굴려 발 수가 달라지면 ls[i]가 배열 밖이었다 (2026-11-01 봇 도파민 속사 판 오류)
+## 짝 없는 바깥 한 발은 프레임이 바뀔 때마다 왼쪽·오른쪽을 번갈아 간다 (_wing_side).
 var _shots_f := -1
 var _shots_n := 1
+var _wing_side := 1
 func shots() -> int:
 	var f := Engine.get_process_frames()
 	if f != _shots_f:
 		_shots_f = f
 		_shots_n = 1 + mn("multi")
+		_wing_side = -_wing_side
 	return _shots_n
 
 
-## 짝수 개 다중 발사는 가운데 두 발을 같은 방향으로 나란히(옆 간격 ±MULTI_LANE) 쏜다.
-## 예전에는 모든 발을 0.22라디안씩 벌려 2발이면 정중앙이 비어, 조준한 구체가 약 250px보다 멀면
-## 두 발이 양옆으로 빗나가 피해가 0이었다 (2026-11-01 사용자 제보, tools/miss_audit.gd).
-static var MULTI_LANE := 8.0  # 작은 구체(반지름 9)도 두 발이 다 맞는 간격
+## 다중 발사 자리: 가운데 최대 3발은 같은 방향으로 나란히(옆 간격 0·±MULTI_LANE) 나가 조준한 구체에 다 맞고,
+## 나머지는 묶음 바깥(±MULTI_LANE)에서 출발해 한쪽씩 번갈아 0.22라디안씩 더 벌어진다.
+## 예전 1 (2026-11-01): 모든 발을 0.22라디안씩 벌려 2발이면 정중앙이 비어 먼 구체를 다 빗나갔다.
+## 예전 2 (2026-12-14 사용자 제보): 짝수만 가운데 두 발을 나란히 해, 홀수(3·5발)는 정면 한 발만 맞아
+## 한 과녁 피해가 2·4발의 절반 아래였다 (still_dps MULTI, 직선탄 Lv4: 2발 96 → 3발 41).
+## 1·2발은 예전과 같다. 짝 없는 바깥 한 발의 쪽은 side(±1).
+static var MULTI_LANE := 8.0  # 작은 구체(반지름 9)도 세 발이 다 맞는 간격
 
 
-## n발의 자리 번호: 가운데 0, 홀수 n은 정수(-1, 0, 1), 짝수 n은 ±0.5, ±1.5 …
-static func spread_ks(n: int) -> Array:
-	var out := []
-	for i in n:
-		out.append(i - (n - 1) / 2.0)
+## n발의 자리 목록: Vector2(각도, 옆 간격)
+static func spread_slots(n: int, side: int = 1) -> Array:
+	if n <= 1:
+		return [Vector2.ZERO]
+	if n == 2:
+		return [Vector2(0.0, -MULTI_LANE), Vector2(0.0, MULTI_LANE)]
+	var out := [Vector2(0.0, -MULTI_LANE), Vector2.ZERO, Vector2(0.0, MULTI_LANE)]
+	for j in range(1, n - 2):
+		var sg := float(side if j % 2 == 1 else -side)
+		var lv := (j + 1) / 2
+		out.append(Vector2(sg * lv * Rules.multi_angle, -sg * MULTI_LANE))  # 각도 +는 orthogonal() 반대쪽으로 돈다: 바깥으로 벌어지게
 	return out
 
 
-## 자리 번호 → 각도. 짝수일 때 가운데 두 발(±0.5)은 0, 그 바깥은 한 칸씩 안으로 당긴다
-static func spread_a(k: float) -> float:
-	if is_equal_approx(absf(fmod(k, 1.0)), 0.5):
-		return signf(k) * (absf(k) - 0.5) * Rules.multi_angle
-	return k * Rules.multi_angle
-
-
-static func spread_lane(k: float) -> float:
-	return signf(k) * MULTI_LANE if is_equal_approx(absf(fmod(k, 1.0)), 0.5) else 0.0
-
-
-## 다중 발사면 공격 하나당 피해 55%, 더 쌓을수록 한 발은 조금씩 약해진다 (1개 x1.1, 3개 x1.7).
 ## 강화 보정표(Pat.MOD_FIX)를 넣은 강화 전부에 대해 곱한 값
 func mod_fix_all() -> float:
 	var f := 1.0
@@ -1508,8 +1508,16 @@ func mod_fix_all() -> float:
 	return f
 
 
+## 다중 발사면 공격 하나당 피해 55%, 2개(3발)까지는 쌓을수록 한 발이 조금씩 약해지고 그 뒤로는 그대로다.
+## 가운데 세 발까지만 조준한 구체에 다 맞으므로, 3발 넘게 쌓아도 한 과녁 피해가 줄지 않게 했다 (2026-12-14).
+## 나란히 쏘는 탄·줄기 공격방식만 해당. 부채꼴·원·혼불처럼 원래 다 맞는 공격방식은 예전 식 그대로.
+const MULTI_DECAY_MAX := 2.0
+const MULTI_LANE_PATS := ["shot", "thorn", "shard", "iron", "laser", "stream", "gust"]
 func multi_k() -> float:
-	return 1.0 if m("multi") == 0 else Rules.multi_dmg / (1.0 + Rules.multi_decay * (mf("multi") - 1.0))
+	if m("multi") == 0:
+		return 1.0
+	var n := minf(mf("multi"), MULTI_DECAY_MAX) if pattern in MULTI_LANE_PATS else mf("multi")
+	return Rules.multi_dmg / (1.0 + Rules.multi_decay * (n - 1.0))
 
 
 ## main이 웨이브 중 매 계산마다 호출한다.
@@ -3258,10 +3266,10 @@ static func draw_range(ci: CanvasItem, o: Vector2, d: Vector2, sp: Dictionary, f
 					sc0.a = 0.35
 				draw_star_ring(ci, o, sc0)
 			return
-	var ks := spread_ks(n)
+	var sls := spread_slots(n)
 	for i in n:
-		var dd := d.rotated(spread_a(ks[i]))
-		var lo: Vector2 = o + d.orthogonal() * spread_lane(ks[i])  # 짝수 개 가운데 두 발은 나란히
+		var dd := d.rotated(sls[i].x)
+		var lo: Vector2 = o + d.orthogonal() * sls[i].y  # 가운데 최대 세 발은 나란히
 		match sp["pat"]:
 			"spray":
 				_r_cone(ci, o, dd, SHAPE.spray_len * pr * s, SHAPE.spray_ang, c)

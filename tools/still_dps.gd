@@ -5,8 +5,10 @@ extends SceneTree
 # 벽만 예외: 바위에 막혀야 피해가 나서 과녁이 오브젝트 쪽으로 느리게(초당 30) 걸어와 바위에 기댄다.
 # 사용: MAPRULE=0 VARY=0 godot --headless --fixed-fps 60 --path . -s tools/still_dps.gd
 # 환경 변수: PAT=a,b  LVS=1,2,3  ELEM=<속성 번호>  SECS(기본 20)  TGT=one|pack|both(기본 both)  PART=i/n
+#   MULTI=0,1,2(다중 발사 강화 수, 기본 0)  DIST=과녁 거리(기본 150)
 var main
 var secs := 20.0
+var dist := 150.0
 
 
 func _initialize():
@@ -22,13 +24,16 @@ func _initialize():
 	var lvs: Array = Array(OS.get_environment("LVS").split(",")).map(func(x): return int(x)) if OS.get_environment("LVS") != "" else [1, 2, 3, 4, 5, 6, 8]
 	var tg := OS.get_environment("TGT") if OS.get_environment("TGT") != "" else "both"
 	var tgts: Array = ["one", "pack"] if tg == "both" else [tg]
+	var multis: Array = Array(OS.get_environment("MULTI").split(",")).map(func(x): return int(x)) if OS.get_environment("MULTI") != "" else [0]
+	dist = float(OS.get_environment("DIST")) if OS.get_environment("DIST") != "" else 150.0
 	var jobs := []
 	for p in Pat.PATTERN_IDS:
 		if OS.get_environment("PAT") != "" and not p in OS.get_environment("PAT").split(","):
 			continue
 		for l in lvs:
 			for g in tgts:
-				jobs.append({"pat": p, "plv": l, "tgt": g})
+				for mu in multis:
+					jobs.append({"pat": p, "plv": l, "tgt": g, "multi": mu})
 	var part := OS.get_environment("PART")
 	if part != "":
 		var a := part.split("/")
@@ -39,7 +44,7 @@ func _initialize():
 		jobs = mine
 	for j in jobs:
 		var r: Dictionary = await _run(j, el)
-		print("PATDPS pat=%s plv=%d tgt=%s elem=%s dps=%.2f per_orb=%.2f rx=%.2f" % [j["pat"], j["plv"], j["tgt"], Elem.NAMES[el], r["all"], r["all"] / r["n"], r["rx"]])
+		print("PATDPS pat=%s plv=%d tgt=%s multi=%d dist=%d elem=%s dps=%.2f per_orb=%.2f rx=%.2f" % [j["pat"], j["plv"], j["tgt"], j["multi"], int(dist), Elem.NAMES[el], r["all"], r["all"] / r["n"], r["rx"]])
 	quit()
 
 
@@ -69,6 +74,8 @@ func _run(j: Dictionary, el: int) -> Dictionary:
 		t.set_pattern(j["pat"])
 	while t.plv < j["plv"]:
 		t.set_pattern(j["pat"])
+	for i in j["multi"]:
+		t.add_mod("multi")
 	t.dealt = 0.0
 	t.rx_dealt = 0.0
 	var walk: bool = j["pat"] == "wall"
@@ -79,7 +86,7 @@ func _run(j: Dictionary, el: int) -> Dictionary:
 	for s in spots:
 		var o := Orb.new()
 		o.main = main
-		o.position = tp + d * (260.0 if walk else 150.0) + s
+		o.position = tp + d * (260.0 if walk else dist) + s
 		o.from_a = PI
 		o.target = tp if walk else o.position
 		o.swirl = 0.0

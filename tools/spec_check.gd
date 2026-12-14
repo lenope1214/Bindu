@@ -959,7 +959,7 @@ func _multi_center() -> void:
 	var far := {"shot": 330.0, "thorn": 400.0, "shard": 320.0, "iron": 400.0, "laser": 450.0, "stream": 190.0, "lob": 260.0}
 	var miss := []
 	for p in far:
-		for nm in [1, 3]:
+		for nm in [1, 2, 3, 4]:
 			_clear()
 			var tp := c + Vector2(-520, 0)
 			var t := _tower(tp, Elem.FIRE, 1, Vector2.RIGHT)
@@ -982,8 +982,15 @@ func _multi_center() -> void:
 	main.wave_active = false
 	main.phase = main.Phase.CHOOSE
 	_clear()
-	ok("MOD-06", miss.is_empty() and Tower.spread_a(0.5) == 0.0 and Tower.spread_lane(0.5) > 0.0,
-		"다중 발사 짝수 개도 정면 먼 구체 맞힘 (가운데 두 발 나란히, 못 맞힘: %s)" % str(miss))
+	# 자리: 1발 가운데, 2발 나란히 둘, 3발 이상은 가운데 셋 나란히(각도 0) + 나머지는 바깥으로 벌어짐(옆 간격과 같은 쪽)
+	var slots_ok := Tower.spread_slots(1) == [Vector2.ZERO] and Tower.spread_slots(2).all(func(v): return v.x == 0.0 and absf(v.y) > 0.0)
+	for n in range(3, 8):
+		var sl := Tower.spread_slots(n)
+		var straight := sl.filter(func(v): return v.x == 0.0).size()
+		var out_ok := sl.filter(func(v): return v.x != 0.0).all(func(v): return (Vector2.RIGHT.rotated(v.x) - Vector2.RIGHT).dot(Vector2.RIGHT.orthogonal() * v.y) > 0.0)
+		slots_ok = slots_ok and sl.size() == n and straight == 3 and out_ok
+	ok("MOD-06", miss.is_empty() and slots_ok,
+		"다중 발사 가운데 최대 세 발 나란히, 바깥은 벌어짐 (2~5발 정면 먼 구체 못 맞힘: %s)" % str(miss))
 
 
 # ---------- 강화가 의미 없던 조합 (2026-11-01) ----------
