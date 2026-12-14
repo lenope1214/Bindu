@@ -980,8 +980,8 @@ func _draw() -> void:
 		body = body.lerp(Color(0.9, 0.97, 1.0), 0.15 * OrbLook.chill_n(self))
 	var lite_c: Array = OrbLook.lite_dots(self) if OrbLook.lite else OrbLook._NONE
 	if not lite_c.is_empty():
-		# 간단 그림(구체 많음·x8): 첫 상태 색으로 몸 전체를 진하게 칠해 빨리 지나가도 색으로 알아봄
-		body = (BODY_COLORS.get(species, Color(0.85, 0.85, 0.9)) as Color).lerp(lite_c[0], 0.7)
+		# 간단 그림(구체 많음·x8): 몸 테두리만 첫 상태 쪽으로 물들이고, 안은 아래에서 상태 색 조각으로 나눠 칠함
+		body = (BODY_COLORS.get(species, Color(0.85, 0.85, 0.9)) as Color).lerp(lite_c[0], 0.4)
 	if flash > 0.0:
 		body = hit_col.lerp(Color.WHITE, 0.35)  # 맞은 속성 색으로 번쩍
 	match kind:
@@ -1064,8 +1064,8 @@ func _draw() -> void:
 	# 상태 그림 (화상·젖음·냉기·얼음·덩굴·기절·멈칫·약화·중독·출혈·현혹·메아리·혼불, OrbLook)
 	var icons: Array = OrbLook._NONE
 	if OrbLook.lite:
-		if lite_c.size() > 1:
-			draw_arc(Vector2.ZERO, r - 2.0, 0, TAU, 20, lite_c[1], 4.0)  # 둘째 상태는 굵은 테두리 색
+		if not lite_c.is_empty():
+			OrbLook.lite_pie(self, lite_c, r * 0.82)  # 오브젝트 속성처럼 걸린 상태 색을 같은 몫으로 나눠 칠함
 	elif OrbLook.any(self):
 		icons = OrbLook.still(self, self, r, appear)
 	if tune_t > 0.0:

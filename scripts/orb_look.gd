@@ -8,7 +8,7 @@ class_name OrbLook
 const SQUASH_T := 0.18  # 맞고 움찔하는 시간 (노드 크기만 바꿔 다시 그리지 않음)
 const BIG_MAX := 2  # 큰 그림(불꽃·얼음 덩어리·덩굴·잔상·현혹 잔상)은 둘까지, 나머지는 머리 위 점
 const ANIM_CAP := 60
-## 간단 그림: 화면 구체가 lite_on 이상이면 몸 그림을 몸 색 + 머리 위 점으로만 (lite_off 이하로 줄면 돌아옴).
+## 간단 그림: 화면 구체가 lite_on 이상(또는 x8)이면 몸을 상태 색 조각으로만 나눠 칠함 (lite_off 이하로 줄면 돌아옴).
 ## 2026-12-14 Mac 측정: 상태 그림이 구체 하나 그리기를 1.3.0의 약 2.5배로 늘려 후반 프레임이 무거웠다
 static var lite_on := 60
 static var lite_off := 45
@@ -25,7 +25,7 @@ static func update_lite(n: int, speed := 1.0) -> void:
 	lite = _lite_n or speed >= 7.9
 
 
-## 간단 그림의 상태 색 (앞 것부터: 첫째 = 몸 전체 색, 둘째 = 굵은 테두리 색, 최대 4개)
+## 간단 그림의 상태 색 (앞 것부터 위에서 시계 방향 조각, 최대 4개)
 static func lite_dots(o: Orb) -> Array:
 	var out: Array = []
 	if o.burn_t > 0.0: out.append(Elem.COLORS[Elem.FIRE])
@@ -40,6 +40,22 @@ static func lite_dots(o: Orb) -> Array:
 	if out.size() > 4:
 		out.resize(4)
 	return out
+
+
+## 간단 그림: 오브젝트 몸처럼 위에서부터 상태 색을 같은 몫의 부채꼴로 나눠 칠함 (하나면 원 전체)
+static func lite_pie(ci: CanvasItem, cs: Array, rad: float) -> void:
+	var n := cs.size()
+	if n == 1:
+		ci.draw_circle(Vector2.ZERO, rad, cs[0])
+		return
+	var span := TAU / n
+	var steps := maxi(3, 12 / n)
+	for k in n:
+		var a0 := -PI / 2.0 + span * k
+		var pts := PackedVector2Array([Vector2.ZERO])
+		for i in steps + 1:
+			pts.append(Vector2.from_angle(a0 + span * i / steps) * rad)
+		ci.draw_colored_polygon(pts, cs[k])
 
 
 ## 움찔 세기: 맞은 직후 1 → 0, 살짝 되튐

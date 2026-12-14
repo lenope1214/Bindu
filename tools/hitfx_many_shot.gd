@@ -1,12 +1,12 @@
 extends SceneTree
 ## 구체가 많을 때 간단 그림(UI-59) 스크린샷: 구체 84개에 상태를 돌려 가며 걸고 오브젝트가 때리는 장면.
-## many_full = 간단 그림 끔(상태 그림 그대로), many_lite = 평소(60마리 이상이라 상태 색으로 몸 칠하기·둘째는 테두리). zoom_* = 가운데 확대.
+## many_full = 간단 그림 끔(상태 그림 그대로), many_lite = 평소(60마리 이상이라 상태 색 조각으로 몸 나눠 칠하기). zoom_* = 가운데 확대.
 ## tools/run.sh ui hitfx_many_shot.gd <폴더>
 var main
 var f := 0
 var out := "/tmp"
 var placed: Array = []
-const STATES := ["burn", "wet", "chill", "frozen", "vine", "stun", "stagger", "vuln", "poison", "bleed", "confuse", "echo", "soul", "mix"]
+const STATES := ["burn", "wet", "chill", "frozen", "vine", "stun", "stagger", "vuln", "poison", "bleed", "confuse", "echo", "soul", "mix", "mix2", "mix3"]
 
 
 func _initialize():
@@ -74,6 +74,8 @@ func _hold() -> void:
 			"echo": o.echo_t = 1.0
 			"soul": o.soul_t = 5.0
 			"mix": o.burn_t = 5.0; o.burn_dps = 0.0; o.poison_t = 5.0; o.poison_dps = 0.0; o.slow_timer = 5.0; o.vuln_t = 5.0
+			"mix2": o.burn_t = 5.0; o.burn_dps = 0.0; o.slow_timer = 5.0
+			"mix3": o.poison_t = 5.0; o.poison_dps = 0.0; o.chill = 2.2; o.bleed_t = 5.0
 
 
 func _process(_d) -> bool:
