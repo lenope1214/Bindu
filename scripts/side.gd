@@ -296,7 +296,7 @@ static func big_hit(tw: Object, o: Orb) -> void:
 			for c in main.combat_system.near(at, r):
 				if is_instance_valid(c) and c.hp > 0.0 and c.position.distance_to(at) < r + c.radius():
 					got.append(c)
-			if not Meta.fx_off and main.pulses.size() < 40:
+			if main.pulses.size() < 40:
 				main.pulses.append([at, r, 0.45])
 	if got.size() > BIG_CAP:
 		got.sort_custom(func(a, b): return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
@@ -397,7 +397,7 @@ static func mix_hit(tw: Object, o: Orb, big: bool, rep := false) -> void:
 			var n: int = (BIG_MULTI[Elem.SOUND] if big else MULTI_N) + _wind_n(tw)
 			for c in nearest_n(tw, tw.position, r * (w if big else 1.0), n):
 				strike(tw, c, mdmg(tw, MULTI_K) * rk * bk, tw.position, col)
-			if not Meta.fx_off and main.pulses.size() < 40:
+			if main.pulses.size() < 40:
 				main.pulses.append([tw.position, r * 0.3, 0.35])
 		Elem.SOUL:
 			var n: int = (BIG_MULTI[Elem.SOUL] if big else MULTI_N) + _wind_n(tw)
@@ -464,7 +464,7 @@ static func mix_hit(tw: Object, o: Orb, big: bool, rep := false) -> void:
 			for c in tw._combat_port.near(tg.position, DARK_PULL_R * w):
 				if c != tg and is_instance_valid(c) and c.hp > 0.0 and c.position.distance_to(tg.position) < DARK_PULL_R * w:
 					c.push((tg.position - c.position).limit_length(DARK_PULL))
-			if not Meta.fx_off and main.pulses.size() < 40:
+			if main.pulses.size() < 40:
 				main.pulses.append([tg.position, DARK_PULL_R * w, 0.3])
 		Elem.STAR:
 			var n := (BIG_STARS if big else 1) + (1 if has_sp(tw, "shower") else 0)
@@ -494,7 +494,7 @@ static func mix_hit(tw: Object, o: Orb, big: bool, rep := false) -> void:
 			var at: Vector2 = o.position
 			for c in nearest_n(tw, at, SWEEP_R * w, 12, [o]):
 				splash(tw, c, mdmg(tw, SWEEP_K) * rk * bk, at, "share:side")
-			if not Meta.fx_off and main.pulses.size() < 40:
+			if main.pulses.size() < 40:
 				main.pulses.append([at, SWEEP_R * w, 0.3])
 	if rep:
 		return
@@ -595,7 +595,7 @@ static func on_death(o: Orb) -> void:
 		c.poison(Rules.poison_dps * maxi(tw.lv(Elem.POISON), 1) * SMEAR_F * 2.0, Rules.poison_t, tw, true, "share:side")
 		if curse:
 			c.push((o.position - c.position).limit_length(DARK_PULL * 1.5))
-	if not Meta.fx_off and tw.main.pulses.size() < 40:
+	if tw.main.pulses.size() < 40:
 		tw.main.pulses.append([o.position, r, 0.3])
 
 
@@ -675,6 +675,6 @@ static func _meteor(tw: Object, at: Vector2, r: float, d: float) -> void:
 	for c in main.combat_system.near(at, r):
 		if is_instance_valid(c) and c.hp > 0.0 and c.position.distance_to(at) < r + c.radius():
 			splash(tw, c, d, at, "share:side")
-	if not Meta.fx_off and main.pulses.size() < 40:
+	if main.pulses.size() < 40:
 		main.pulses.append([at, r, 0.4])
 	main.spawning_system.burst(at, Elem.COLORS[Elem.STAR], 8, 140.0)

@@ -6,7 +6,6 @@ var place_label_rect := Rect2()
 var place_note_rect := Rect2()
 var place_note := {}  # 카드 넣는 단계에서 올린 오브젝트 설명 (_draw_place_note)
 var fx_k := 1.0  # 터지는 효과 진하기 (효과 줄이기 설정이면 0.5)
-const KEEP_ZONES := ["rock", "vortex"]  # 효과 끄기에도 보이는 장판 (길을 막는 바위·끌어당기는 블랙홀)
 var stars := PackedVector3Array()  # 배경 점 (x, y, 밝기)
 
 var tip_orb: Node = null  # 마우스를 올린 구체 (그 구체만 체력 숫자를 보인다)
@@ -539,20 +538,13 @@ func _soften_fx() -> void:
 			else:
 				want = maxf(0.15, 1.0 - str_k * (1.0 - t.dealt / top))
 		t.fx_a = lerpf(t.fx_a, want, 0.1)
-	# 효과 끄기: 탄과 장판은 그리지 않는다 (바위·블랙홀은 길을 막거나 끌어당겨 보여야 한다). 계산은 그대로
-	var off := Meta.fx_off
 	for z in session.zones.get_children():
-		var zv: bool = not off or z.kind in KEEP_ZONES
-		if z.visible != zv:
-			z.visible = zv
 		var za: float = a if z.kind in Zone.SOFT else 1.0
 		if is_instance_valid(z.owner_tower):
 			za *= z.owner_tower.fx_a
 		if not is_equal_approx(z.modulate.a, za):
 			z.modulate.a = za
 	for p in session.projectiles.get_children():
-		if p.visible == off:
-			p.visible = not off
 		var pa: float = p.owner_tower.fx_a if is_instance_valid(p.owner_tower) else 1.0
 		if absf(p.modulate.a - pa) > 0.02:
 			p.modulate.a = pa
@@ -638,7 +630,7 @@ func _popup_draw_rows() -> Array:
 
 func _draw_fx(preview := false) -> void:
 	var session: BinduSession = self.session
-	var low_fx := Meta.fx_low
+	var low_fx := Meta.fx_low or Meta.fx_off  # 효과 끄기: 공격 모양(번개·빛줄기·음파)은 그리되 겉 번짐 없이
 	if not preview:
 		var vw := session.viewport_system.view_rect()
 		var o := vw.position

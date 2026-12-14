@@ -572,7 +572,7 @@ static func aff_hit(tw: Object, o: Orb, k: float, lit: bool, had_chill: float) -
 		if stm or rain:
 			var m := am(tw, Elem.WATER) * (1.0 if stm else NEAR_F)
 			other.slow(slow_f(els[Elem.WATER], m), Rules.water_t * dm)
-	if not Meta.fx_off and tw.main.pulses.size() < 40:
+	if tw.main.pulses.size() < 40:
 		tw.main.pulses.append([o.position, r, 0.2])
 
 

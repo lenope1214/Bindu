@@ -4035,7 +4035,7 @@ func _meta_misc() -> void:
 
 # ---------- 효과 끄기 ----------
 
-## 효과 끄기: 떠오르는 글·파편·번개·빛줄기·음파·전류를 만들지 않고, 탄과 장판(바위·블랙홀 빼고)은 그리지 않는다. 계산(피해)은 그대로, 설정 저장.
+## 효과 끄기: 떠오르는 글·파편을 만들지 않는다. 공격 모양(탄·장판·번개·빛줄기)은 그대로 보인다. 계산(피해)은 그대로, 설정 저장.
 func _fx_off() -> void:
 	_fresh()
 	var was: bool = Meta.fx_off
@@ -4052,11 +4052,11 @@ func _fx_off() -> void:
 	sp.burst(o.position, Color.WHITE, 6, 100.0)
 	sp.bolt(PackedVector2Array([t.position, o.position]))
 	sp.beam(t.position, o.position, Color.WHITE)
-	var none: bool = main.popups.is_empty() and main.particles.is_empty() and main.bolts.is_empty() and main.beams.is_empty()
+	var none: bool = main.popups.is_empty() and main.particles.is_empty()
 	var pr: Projectile = sp.spawn_proj(t, "shot", 1, Vector2.RIGHT)
 	var tr: Zone = sp.spawn_zone("trail", 1, o.position, t)
-	var rk: Zone = sp.spawn_zone("rock", 1, o.position + Vector2(0, 120), t)
-	var hidden: bool = not pr.visible and not tr.visible and rk.visible
+	main.field_view_system._soften_fx()
+	var hidden: bool = pr.visible and tr.visible and main.bolts.size() == 1 and main.beams.size() == 1  # 공격 모양은 보임
 	var hp0: float = o.hp
 	o.hurt(10.0, false, t)
 	var dmg_same: bool = hp0 - o.hp > 0.0
@@ -4066,13 +4066,15 @@ func _fx_off() -> void:
 	main.menu_system.set_fx_off(false)
 	main.field_view_system._soften_fx()
 	sp.popup(o.position, 5.0, Color.WHITE, false)
-	var back: bool = pr.visible and tr.visible and not main.popups.is_empty()
+	var back: bool = not main.popups.is_empty()
 	Meta.load_into(cfg)
 	var loaded: bool = Meta.fx_off
 	main.menu_system.set_fx_off(was)
-	ok("UI-57", on_made and cleared and none and hidden and dmg_same and saved and back and loaded, "효과 끄기: 켜면 떠 있던 효과 지움 %s, 새 글·파편·번개·빛줄기 안 만듦 %s, 탄·장판 숨김(바위는 보임) %s, 피해 그대로 %s, 저장 %s·불러오기 %s, 끄면 돌아옴 %s" % [cleared, none, hidden, dmg_same, saved, loaded, back])
+	ok("UI-57", on_made and cleared and none and hidden and dmg_same and saved and back and loaded, "효과 끄기: 켜면 떠 있던 효과 지움 %s, 새 글·파편 안 만듦 %s, 탄·장판·번개·빛줄기는 보임 %s, 피해 그대로 %s, 저장 %s·불러오기 %s, 끄면 돌아옴 %s" % [cleared, none, hidden, dmg_same, saved, loaded, back])
 	main.popups.clear()
 	main.particles.clear()
+	main.bolts.clear()
+	main.beams.clear()
 	_clear()
 
 
