@@ -77,6 +77,7 @@ func configure(tower: Tower) -> void:
 		builds.append(data)
 	var context := {"focus": tower.get_instance_id(), "builds": builds,
 		"perks": original.perks if original != null else {}, "ley": original.ley if original != null else [], "ley_kind": original.ley_kind if original != null else [], "ley_order": original.ley_order if original != null else [],
+		"gear_pts": original.gear_pts if original != null else [],
 		"lanes": original.lanes if original != null else [], "wave": original.wave if original != null else 1}
 	var next := str(context)
 	if next == signature: return
@@ -95,6 +96,7 @@ func _reset(peers: Array, context: Dictionary) -> void:
 	world.ley.assign(context.ley)
 	world.ley_kind.assign(context.ley_kind)
 	world.ley_order.assign(context.ley_order)
+	world.gear_pts = context.gear_pts.duplicate()
 	world.lanes.assign(context.lanes)
 	world.wave = context.wave
 	world.run_game = 0.0

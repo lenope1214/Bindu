@@ -764,6 +764,10 @@ const EASY_NOTICE_KEY := "easy_board"  # user://device.cfg [notice]: 다시 보�
 var ley: Array = []  # 기맥 자리 (전장 좌표)
 var ley_kind: Array = []  # 자리마다 기맥 종류 (BinduAbilities.LEY_*), 없으면 피해
 var ley_order: Array = []  # 켜지는 차례 (자리 번호). ley_cycle 웨이브마다 하나씩 밀린다
+var gear_pts: Array = []  # 톱니: 전장에 붙여 놓은 작은 톱니 자리 (전장 좌표, Gear)
+var gear_left := 0  # 톱니: 지금 카드로 더 놓을 톱니 수 (0이면 놓는 중 아님)
+var gear_ph: Array = []  # 톱니: 놓인 톱니마다 [부모, 칸 수] 또는 null (Gear.tick, 그림용)
+var gear_edges: Array = []  # 톱니: 맞물린 마디 쌍 [자리, 자리, 덧붙임, 덧붙임] (그림용)
 
 
 static func lane_spread(w: int) -> float:

@@ -5,9 +5,9 @@ const LIMIT := 20
 const REST := [BinduSession.Phase.CHOOSE, BinduSession.Phase.READY]
 const STATE_FIELDS := ["phase", "wave_active", "picks_left", "offer", "perk_offer", "perk_mode",
 	"bank_picks", "bank_rerolls", "bank_perks", "rerolls_left", "bonus_rerolls", "perk_rerolls",
-	"countdown", "run_log", "new_achievements", "tutor_given", "rest_ready", "picked", "place_pos", "aim_d", "aim_wait"]
+	"countdown", "run_log", "new_achievements", "tutor_given", "rest_ready", "picked", "place_pos", "aim_d", "aim_wait", "gear_pts", "gear_left"]
 const SIGNATURE_FIELDS := ["phase", "picks_left", "offer", "perk_offer", "perk_mode", "bank_picks",
-	"bank_rerolls", "bank_perks", "rerolls_left", "bonus_rerolls", "perk_rerolls", "run_log"]
+	"bank_rerolls", "bank_perks", "rerolls_left", "bonus_rerolls", "perk_rerolls", "run_log", "gear_pts"]
 const DOCK_FIELDS := ["inspector_dismissed", "dismissed_tower", "inspected_tower", "reading_card", "reading_return_cards", "reading_review", "inspect_return_cards"]
 const UI_FIELDS := ["cards_hidden", "tap_sel", "hover_elem", "tip_tower", "tip_detail", "tip_frame"]
 

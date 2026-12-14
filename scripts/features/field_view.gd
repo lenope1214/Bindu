@@ -1056,6 +1056,17 @@ func _draw() -> void:
 			var near := at.distance_to(c) < 50.0
 			var lbl := "중앙과 너무 가까움" if near else "새로 설치 (직선탄)"
 			_draw_place_label(at + Vector2(-40, Tower.RADIUS + 20), lbl, Color(1, 0.5, 0.5) if near else Color(1, 1, 1, 0.7))
+		elif session.interaction_system._gear_placing():
+			# 톱니: 이미 있는 톱니에 붙는 자리를 미리 보여 준다 (붙일 수 없으면 빨간 고리)
+			var at := Gear.snap(session, mpos)
+			var left := session.gear_left if session.gear_left > 0 else maxi(1, int(Rules.t("gear_n")))
+			if at != Vector2.INF:
+				session.draw_circle(at, Gear.SIZE * 0.62, Color(0.45, 0.9, 0.5, 0.35 + 0.25 * pulse))
+				session.draw_polyline(Tower.gear_poly(at, Gear.SIZE, 8, spin), Color(0.45, 0.9, 0.5, 0.95), 2.0)
+				_draw_place_label(at + Vector2(-50, Gear.SIZE + 18), "톱니 붙이기 (%d개 남음)" % left, Color(0.6, 1, 0.65))
+			else:
+				session.draw_arc(mpos, Gear.SIZE, 0, TAU, 20, Color(1, 0.4, 0.4, 0.8), 2.0)
+				_draw_place_label(mpos + Vector2(-50, 28), "톱니 옆에 붙여 놓기", Color(1, 0.6, 0.6))
 		else:
 			session.draw_arc(mpos, 10.0, 0, TAU, 20, Color(col, 0.8), 2.0)
 			_draw_place_label(mpos + Vector2(-50, 28), "오브젝트 위에 놓기", Color(1, 1, 1, 0.7))
@@ -1088,8 +1099,6 @@ func _draw() -> void:
 			Tower.draw_range(session, t.position, t.dir, t.spec())
 			if t.reso > 0:
 				session.draw_arc(t.position, Rules.t("reso_r") * MapRule.reso_k(), 0, TAU, 48, Color(1.0, 0.78, 0.3, 0.8), 2.0)
-			if t.gear > 0:
-				session.draw_arc(t.position, Rules.t("gear_r"), 0, TAU, 48, Color(Tower.GEAR_COL, 0.6), 1.5)
 			total += t.dealt
 		if total > 0.0:
 			for t in session.towers.get_children():
@@ -1685,6 +1694,9 @@ func _draw_core_guard(c: Vector2, now: float) -> void:
 					var m := c + dir * (BinduSession.RAMPART_R + k * 5.0)
 					session.draw_line(m - side, m + side, wcol, 4.0)
 	session.abilities_system._draw_ley()
+	if session.phase != BinduSession.Phase.WAVE and Gear.has_net(session):
+		Gear.tick(session, 0.0)  # 쉬는 시간: 놓거나 옮긴 대로 망을 다시 잇는다 (속성은 흐르지 않음)
+	Gear.draw_net(session)
 	for q in session.core_fx:
 		var k: float = 1.0 - q[2] / BinduSession.FX_RIPOSTE
 		session.draw_arc(q[0], q[1] * (0.3 + 0.7 * k), 0, TAU, 48, Color(1.0, 0.85, 0.5, 1.0 - k), 4.0)

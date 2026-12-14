@@ -1,5 +1,5 @@
 extends SceneTree
-## 톱니(LINK-03) 스크린샷: 부모(불·물·전기, 톱니 Lv5 = 작은 톱니 9개)·맞물린 톱니 오브젝트 둘·작은 톱니가 쏘는 모습.
+## 톱니(LINK-03) 스크린샷: 시작 오브젝트(불·물·전기)에서 붙여 놓은 톱니가 얼음·땅 오브젝트까지 이어진 망, 속성이 흐르는 모습.
 ## tools/run.sh ui gear_shot.gd <폴더> [글자 크기] [touch]
 var main
 var f := 0
@@ -52,17 +52,15 @@ func _initialize():
 			main.to_spawn = 0
 			main.core_hp = 9999
 			var c: Vector2 = main.viewport_system.center()
-			var p := _tower(c + Vector2(-260, 40), Elem.FIRE, 4)
+			var p := _tower(c + Vector2(-300, 40), Elem.FIRE, 4)
 			p.add(Elem.WATER, 2)
 			p.add(Elem.ELECTRIC, 1)
-			for i in 5:
-				p.add_link("gear")
-			var b := _tower(c + Vector2(-140, 40), Elem.ICE, 1)
-			b.add_link("gear")
-			var d := _tower(c + Vector2(-60, -60), Elem.EARTH, 1)
-			d.add_link("gear")
-			d.add_link("gear")
-			d.add_link("gear")
+			p.add_link("gear")
+			var b := _tower(c + Vector2(-60, 40), Elem.ICE, 1)
+			var d := _tower(c + Vector2(-180, -120), Elem.EARTH, 1)
+			main.gear_pts = []
+			for k in [Vector2(-252, 40), Vector2(-204, 40), Vector2(-156, 40), Vector2(-108, 40), Vector2(-180, -10), Vector2(-180, -60)]:
+				main.gear_pts.append(c + k)
 			for i in 6:
 				_orb(c + Vector2(-120 + i * 40, 220 + (i % 2) * 30)),
 		func(): pass,
@@ -78,6 +76,15 @@ func _initialize():
 		func(): pass,
 		func(): pass,
 		func(): _snap("gear_field"),
+		func():
+			# 쉬는 시간에 톱니 카드를 들고 놓을 자리를 가리킨 모습 (초록 미리 보기)
+			main.wave_active = false
+			main.phase = BinduSession.Phase.PLACE
+			main.picked = {"type": "link", "id": "gear"}
+			var c: Vector2 = main.viewport_system.center()
+			VirtualInput.move(main.get_canvas_transform() * (c + Vector2(-140, 110))),
+		func(): pass,
+		func(): _snap("gear_place"),
 	]
 
 

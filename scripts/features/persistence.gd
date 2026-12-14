@@ -50,6 +50,7 @@ func _capture_cfg() -> ConfigFile:
 		"offer": session.offer, "perk_offer": session.perk_offer.map(func(pk): return pk["id"]), "towers": list,
 		"log": session.run_log, "leaks": session.leak_log, "game_secs": session.run_game, "real_secs": session.run_real, "wave_time": session.wave_time, "run_id": session.run_id,
 		"tutor": session.tutor, "tutor_given": session.tutor_given.keys(), "grow": session.legacy_grow, "skill_set": session.skill_set, "skill_used": session.skill_used, "ley": session.ley.map(func(p): return [p.x, p.y]), "ley_kind": session.ley_kind, "ley_order": session.ley_order,
+		"gear_pts": session.gear_pts.map(func(p): return [p.x, p.y]),
 	}
 	var cfg := ConfigFile.new()
 	for k in vals:
@@ -236,6 +237,11 @@ func _restore_info(info: Dictionary) -> void:
 		session.wave_resist = -1
 	Vary.load_from(g.call("vary", {}))
 	session.abilities_system._skills_new_run(int(g.call("skill_set", 0)))
+	session.gear_pts = []
+	session.gear_left = 0
+	for q in g.call("gear_pts", []):
+		if q is Array and q.size() == 2 and (q[0] is float or q[0] is int) and (q[1] is float or q[1] is int):
+			session.gear_pts.append(Vector2(q[0], q[1]))
 	session.ley = []
 	session.ley_kind = []
 	session.ley_order = []

@@ -18,14 +18,12 @@ var mods := {}  # 강화 id -> 겹친 수
 const PRISM_FX_GAP := 0.8  # 프리즘 연출(번쩍·파편·육각형) 최소 간격 초
 var pincer := 0  # 협공: 여러 오브젝트가 함께 맞힌 구체에 표식 폭발
 var reso := 0
-var gear := 0  # 톱니 (연계): 겹친 수 = 톱니 레벨. 작은 톱니가 붙어 속성을 받아 넘기며 쏜다 (Gear)
-var gear_par: Tower = null  # 톱니 덩어리의 부모 (자기면 부모, null이면 톱니 없음). Gear.step이 정한다
-var gear_d := 0  # 부모에서 몇 칸 떨어졌나 (부모 0)
-var gear_nb: Array = []  # 맞물린 톱니 오브젝트 (선 그리기용)
-var gear_hist: Array = []  # 부모만: 내보낸 속성 [속성, 레벨], 최근 것이 앞
+var gear := 0  # 톱니 (연계): 톱니 망의 시작 오브젝트면 1 이상 (Gear)
+var gear_par: Tower = null  # 톱니 망의 부모 (자기면 부모, null이면 망 밖). Gear.tick이 정한다
+var gear_d := 0  # 부모에서 몇 칸 떨어졌나 (부모 0, 놓인 톱니도 한 칸)
+var gear_hist: Array = []  # 부모만: 내보낸 속성 [속성, 레벨, 지난 초], 최근 것이 앞
 var gear_i := 0  # 부모만: 다음에 내보낼 속성 차례
 var gear_acc := 0.0  # 부모만: 다음 칸까지 모은 시간
-var gear_fx: Array = []  # 작은 톱니가 쏜 자국 [작은 톱니 자리(로컬), 맞은 자리(전역), 남은 초, 색]
 var trigs := {}  # 발동 id -> 겹친 수
 var echo_cd := 0.0  # 여진: 다시 터질 때까지
 var focus_t := 0.0  # 중앙 기술 집중: 공격 속도 배율 남은 시간 (Skill)
@@ -1076,6 +1074,9 @@ func can_take(card: Dictionary) -> bool:
 			return m(card["id"]) < mod_cap(card["id"]) and mod_count() < Rules.mod_total and mod_useless(card["id"]).is_empty()
 		"trig":
 			return tg(card["id"]) < int(Rules.t("trig_max"))
+		"link":
+			if card.get("id", "") == "gear" and main != null and Gear.has_net(main):
+				return false  # 망이 있으면 톱니는 오브젝트에 넣지 않고 이미 있는 톱니에 붙여 놓는다
 	return true
 
 
@@ -1164,6 +1165,8 @@ func refuse_text(card: Dictionary) -> String:
 			return "%s은(는) %d개까지 쌓을 수 있어요" % [Pat.MODS[card["id"]]["name"], mod_cap(card["id"])]
 		"trig":
 			return "%s은(는) %d개까지 쌓을 수 있어요" % [Pat.TRIGS[card["id"]]["name"], int(Rules.t("trig_max"))]
+		"link":
+			return "톱니는 이미 있는 톱니 옆 빈 곳에 붙여 놓으세요"
 	return ""
 
 
@@ -1301,8 +1304,8 @@ static func _num(v: float) -> String:
 ## 지금 쓰는 속성 (예전 연결선은 여기서 이어진 오브젝트 속성을 더했다).
 func eff_now() -> Dictionary:
 	var e := elements.duplicate()
-	if gear > 0 and gear_par != null and gear_par != self and is_instance_valid(gear_par):
-		# 톱니: 맞물린 부모에게서 지금 받은 속성 하나 (빈칸에만, 이미 있으면 그 레벨에 더함, 겹침 대가 없음)
+	if gear_par != null and gear_par != self and is_instance_valid(gear_par):
+		# 톱니: 망으로 이어진 부모에게서 지금 받은 속성 하나 (빈칸에만, 이미 있으면 그 레벨에 더함, 겹침 대가 없음)
 		var h := gear_par.gear_at(gear_d)
 		if not h.is_empty():
 			if e.has(h[0]):
@@ -1330,8 +1333,8 @@ func extras_text() -> String:
 		parts.append("공명" + ("" if reso == 1 else " x%d" % reso))
 	if pincer > 0:
 		parts.append("협공" + ("" if pincer == 1 else " x%d" % pincer))
-	if gear > 0:
-		parts.append("톱니 Lv%d · 작은 톱니 %d" % [gear, gear_kids()])
+	if gear > 0 or gear_par != null:
+		parts.append("톱니 망" + (" · 부모" if gear_par == self else ""))
 	for id in Pat.TRIG_IDS:
 		if tg(id) > 0:
 			parts.append(Pat.TRIGS[id]["name"] + ("" if tg(id) == 1 else " x%d" % tg(id)))
@@ -1810,11 +1813,6 @@ func attack(delta: float, orbs: Array) -> void:
 				pr.form_init()
 				wisps.append(pr)
 	_set_fire([1.0, 1.0, ""])
-	if gear > 0:
-		for g in gear_fx:
-			g[2] -= delta
-		gear_fx = gear_fx.filter(func(g): return g[2] > 0.0)
-		_gear_fire(orbs, de)
 	_share_tick(delta)
 	nova_fx = maxf(nova_fx - delta, 0.0)
 	for f in feed_fx.keys():
@@ -1831,65 +1829,15 @@ func attack(delta: float, orbs: Array) -> void:
 
 
 ## 톱니: 부모가 내보낸 속성 중 d칸 떨어진 자리에 지금 있는 것 [속성, 레벨] (없으면 빈 배열).
+## 한 칸 gear_hop초씩 타고 가므로, d x gear_hop초 이상 지난 것 중 가장 최근 것.
 func gear_at(d: int) -> Array:
-	return gear_hist[d - 1] if d >= 1 and d <= gear_hist.size() else []
-
-
-## 톱니: 이 오브젝트에 달린 작은 톱니 수. 톱니 Lv1·3·5마다 속성 종류 수만큼 (Gear.kids).
-func gear_kids() -> int:
-	return Gear.kids(gear, order.size())
-
-
-## 톱니: 작은 톱니 i(0부터)의 자리 (로컬). 오브젝트 둘레를 따라 줄줄이 이어진다.
-static func gear_spot(i: int) -> Vector2:
-	return Vector2.from_angle(-PI * 0.75 + i * 0.72) * (RADIUS + 13.0 + i * 3.5)
-
-
-## 톱니: 작은 톱니 i가 지금 든 속성 [속성, 레벨].
-func gear_kid_holds(i: int) -> Array:
-	if gear_par == null or not is_instance_valid(gear_par):
+	if d < 1:
 		return []
-	return gear_par.gear_at(gear_d + i + 1)
-
-
-## 톱니: 작은 톱니마다 든 속성으로 직선탄 한 발 (바로 맞음). 겨누는 대상은 이 오브젝트 자동 조준 규칙.
-## 피해 = 같은 레벨 직선탄 x Gear.k_of(톱니 Lv, 속성 종류 수) x Gear.rel(공격방식) (자기 하나 과녁 세기에 맞춤). 출처 link:gear.
-func _gear_fire(orbs: Array, dp: float) -> void:
-	var n := gear_kids()
-	if n <= 0 or orbs.is_empty():
-		return
-	var tgt: Orb = reflex_target if is_instance_valid(reflex_target) and reflex_target.hp > 0.0 else null
-	var picked := false
-	var base: float = HIT.shot * pw(plv) * Gear.k_of(gear, order.size()) * Gear.rel(pattern) * Rules.t("dmg_shot") / maxf(Rules.t("dmg_" + pattern), 0.01)
-	var keep := eff
-	var keep_tag := tag
-	var keep_ns := no_size
-	for i in n:
-		var h := gear_kid_holds(i)
-		if h.is_empty():
-			continue
-		var key := "g%d" % i
-		var left: float = cd.get(key, 0.0) - dp
-		if left > 0.0:
-			cd[key] = left
-			continue
-		cd[key] = 0.0
-		if tgt == null and not picked:
-			tgt = _guard_pick(orbs)
-			picked = true
-		if tgt == null or tgt.hp <= 0.0:
-			continue
-		cd[key] = BASE_IV.shot / spd(plv) * (1.0 + 0.04 * i)  # 작은 톱니마다 박자를 살짝 어긋나게
-		eff = {h[0]: h[1]}
-		tag = "link:gear"
-		no_size = true
-		gear_fx.append([gear_spot(i), tgt.position, 0.18, Elem.COLORS[h[0]]])
-		hit(tgt, base)
-	eff = keep
-	tag = keep_tag
-	no_size = keep_ns
-	if gear_fx.size() > 12:
-		gear_fx = gear_fx.slice(gear_fx.size() - 12)
+	var need := d * Rules.t("gear_hop") - 0.0001
+	for h in gear_hist:
+		if h.size() >= 3 and h[2] >= need:
+			return [h[0], h[1]]
+	return []
 
 
 ## 협공: 맞힌 오브젝트를 구체에 표시해 두고, 협공이 있는 오브젝트가 맞힐 때
@@ -3014,7 +2962,7 @@ func _draw_body() -> void:
 		for i in 2:
 			var a := Time.get_ticks_msec() / 300.0 + PI * i
 			draw_arc(Vector2.ZERO, RADIUS + 7.0, a, a + 0.9, 8, Color(Elem.COLORS[Elem.WIND], 0.85), 2.0)
-	if gear > 0:
+	if gear > 0 or gear_par != null:
 		_draw_gears()
 	if reso > 0:
 		var pulse := fmod(Time.get_ticks_msec() / 1000.0, 1.0)
@@ -3092,7 +3040,7 @@ func _draw_body() -> void:
 
 
 ## 속성 기호(설정): 몸체의 속성 칸마다 그 속성 그림(Glyph.elem). 하나뿐이면 가운데.
-## 톱니: 몸 둘레 톱니 테두리(부모는 금색으로 진하게)·줄줄이 붙은 작은 톱니(든 속성 색)·맞물린 오브젝트로 가는 선·작은 톱니가 쏜 자국.
+## 톱니: 망에 든 오브젝트는 몸 둘레 톱니 테두리 (부모는 금색으로 진하게, 이웃과 반대로 돈다). 놓인 톱니는 Gear.draw_net.
 const GEAR_COL := Color(0.86, 0.74, 0.45)
 
 
@@ -3108,25 +3056,9 @@ static func gear_poly(c: Vector2, r: float, teeth: int, rot: float) -> PackedVec
 func _draw_gears() -> void:
 	var spin := t * 0.9
 	var is_par := gear_par == self
-	draw_polyline(gear_poly(Vector2.ZERO, RADIUS + 5.0, 12, spin if is_par else -spin), Color(GEAR_COL, 0.95 if is_par else 0.6), 2.0 if is_par else 1.4)
-	for o in gear_nb:
-		if is_instance_valid(o) and o.get_index() > get_index():
-			var to: Vector2 = to_local(o.position)
-			var u := to.normalized()
-			draw_line(u * (RADIUS + 9.0), to - u * (RADIUS + 9.0), Color(GEAR_COL, 0.45), 1.5)
-	var n := gear_kids()
-	var prev := Vector2.ZERO
-	for i in n:
-		var p := gear_spot(i)
-		draw_line(prev + (p - prev).normalized() * (RADIUS + 4.0 if i == 0 else 7.0), p - (p - prev).normalized() * 7.0, Color(GEAR_COL, 0.35), 1.0)
-		var h := gear_kid_holds(i)
-		var c: Color = Elem.COLORS[h[0]] if not h.is_empty() else Color(0.25, 0.25, 0.3)
-		draw_circle(p, 4.6, c)
-		draw_polyline(gear_poly(p, 5.6, 6, (spin if i % 2 == 1 else -spin) * 1.6), Color(GEAR_COL, 0.9), 1.2)
-		prev = p
-	for g in gear_fx:
-		var a: float = clampf(g[2] / 0.18, 0.0, 1.0)
-		draw_line(g[0], to_local(g[1]), Color(g[3], 0.8 * a), 2.0)
+	var on := gear_par != null
+	var rot := (spin if gear_d % 2 == 0 else -spin) if on else 0.0
+	draw_polyline(gear_poly(Vector2.ZERO, RADIUS + 5.0, 12, rot), Color(GEAR_COL, 0.95 if is_par else (0.6 if on else 0.3)), 2.0 if is_par else 1.4)
 
 
 func _draw_symbols(total: int, skin: String) -> void:
@@ -3533,11 +3465,7 @@ func preview(card: Dictionary) -> Array:
 			var n := link_lv(id)
 			if n > 0:
 				out.append("%s x%d → x%d" % [Pat.LINKS[id]["name"], n, n + 1])
-				if id == "gear":
-					var ty := order.size()
-					out.append("작은 톱니 %d → %d개 · 한 발 %d%% → %d%%" % [Gear.kids(n, ty), Gear.kids(n + 1, ty), roundi(Gear.k_of(n, ty) * 100.0), roundi(Gear.k_of(n + 1, ty) * 100.0)])
-				else:
-					out.append("%s %s → %s" % [LINK_POWER[id], link_value(id, n), link_value(id, n + 1)])
+				out.append("%s %s → %s" % [LINK_POWER[id], link_value(id, n), link_value(id, n + 1)])
 			else:
 				out.append(Pat.LINKS[id]["name"])
 				out.append(Pat.ldesc(id))
@@ -3586,7 +3514,7 @@ func link_lv(id: String) -> int:
 
 
 ## 연계 카드를 n장 넣었을 때의 세기 (dmg_factor·_pincer와 같은 식).
-const LINK_POWER := {"reso": "가까운 오브젝트 하나당 피해", "pincer": "폭발 피해: 구체 최대 체력의", "gear": "작은 톱니 한 발 피해(속성 1종 기준)"}
+const LINK_POWER := {"reso": "가까운 오브젝트 하나당 피해", "pincer": "폭발 피해: 구체 최대 체력의", "gear": "놓는 톱니"}
 
 
 static func link_value(id: String, n: int) -> String:
@@ -3596,5 +3524,5 @@ static func link_value(id: String, n: int) -> String:
 		"pincer":
 			return "%d%%" % roundi(Rules.pincer_frac * (1.0 + 0.5 * (n - 1)) * 100.0)
 		"gear":
-			return "%d%%" % roundi(Gear.k_of(n, 1) * 100.0)
+			return "%d개" % int(Rules.t("gear_n"))
 	return ""

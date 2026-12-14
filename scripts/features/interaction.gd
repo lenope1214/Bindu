@@ -758,6 +758,9 @@ func _place_card_at(mpos: Vector2, direct := false) -> void:
 	if mpos.distance_to(session.viewport_system.core()) < 50.0:
 		session.hud_system._show_toast("중앙 점에 너무 가까워요")
 		return
+	if _gear_placing():
+		_place_gear(mpos)
+		return
 	if session.picked["type"] != "elem":
 		session.cards_system._apply_card(target)
 		return
@@ -783,6 +786,35 @@ func _place_card_at(mpos: Vector2, direct := false) -> void:
 			session.hint.text = session.ui_layout_system._th(BinduSession.AIM_TOUCH_HINT + "   취소: 위치 다시 정하기")
 		else:
 			session.hint.text = session.ui_layout_system._th("클릭 또는 끌어서 놓기: 발사 방향 확정 (Shift: 15도 단위) (색칠된 곳이 공격 범위)\n우클릭/Esc: 위치 다시 정하기")
+
+## 톱니 카드를 들었고 망이 이미 있다: 오브젝트에 넣지 않고 빈 곳에 톱니를 붙여 놓는다.
+func _gear_placing() -> bool:
+	var session: BinduSession = self.session
+	return session.picked.get("type", "") == "link" and session.picked.get("id", "") == "gear" and Gear.has_net(session)
+
+
+## 톱니 하나 놓기. 카드 한 장으로 gear_n개를 차례로 놓고, 다 놓으면 카드를 쓴 것으로 친다.
+func _place_gear(mpos: Vector2) -> void:
+	var session: BinduSession = self.session
+	var at := Gear.snap(session, mpos)
+	if at == Vector2.INF:
+		session.hud_system._show_toast("이미 있는 톱니 바로 옆 빈 곳에 붙여 놓으세요")
+		return
+	if session.gear_left <= 0:
+		_history_begin("톱니 놓기")
+		session.gear_left = maxi(1, int(Rules.t("gear_n")))
+	session.gear_pts.append(at)
+	session.gear_left -= 1
+	session.sfx.play("place")
+	session.spawning_system.burst(at, Tower.GEAR_COL, 10, 120.0)
+	Gear.tick(session, 0.0)
+	if session.gear_left > 0:
+		session.hud_system._show_toast("톱니 %d개 더 붙여 놓으세요" % session.gear_left)
+		return
+	session.hud_system._show_toast("톱니 %d개를 놓았어요" % maxi(1, int(Rules.t("gear_n"))))
+	session.cards_system._after_place()
+	_history_finish()
+
 
 ## 카드 선택 막을 깔지: 선택지 카드가 펼쳐져 있을 때만 (일시정지 어둠이 있으면 그것만).
 func _card_dim_on() -> bool:
@@ -1156,6 +1188,9 @@ func _cancel_step() -> void:
 		session.phase = BinduSession.Phase.PLACE
 		session.hint.text = session.ui_layout_system._th(BinduSession.PLACE_HINT)
 	elif session.phase == BinduSession.Phase.PLACE:
+		if session.gear_left > 0:
+			session.hud_system._show_toast("톱니 %d개를 마저 붙여 놓으세요" % session.gear_left)
+			return
 		if session.picked.get("flipped", false) and not TutPlay.on:
 			# 깜깜이: 뒤집은 카드는 고르는 순간 확정. 취소해도 내려놓지 않고 계속 든다 (놓을 곳만 바꿀 수 있음).
 			session.hud_system._show_toast("뒤집은 카드는 취소할 수 없어요. 놓을 곳을 골라 주세요")
