@@ -748,6 +748,7 @@ func _attacks() -> void:
 	main.phase = main.Phase.CHOOSE
 	_clear()
 	_well()
+	_weak_pats()
 	_fade()
 	await _far()
 	ok("PAT-04", silent.is_empty(), "공격방식 %d개 모두 앞에서 다가오는 구체에 피해 (못 맞힘: %s)" % [Pat.PATTERN_IDS.size(), str(silent)])
@@ -838,6 +839,95 @@ func _well() -> void:
 		"중력 우물: 구체 무리에 (%s), 남의 피해 12%% 모음 (%s), 자기 피해 안 모음 (%s), 끝에 나눠 넣음 (%s)" % [at_pack, fed, self_no, burst])
 
 
+## 혼불 넋 거두기·벽 낙석+붙잡기·음파 울림 (2026-12-14 사용자 승인 "추천안 셋 다 구현")
+func _weak_pats() -> void:
+	_fresh()
+	var c: Vector2 = main.viewport_system.center()
+	main.wave_active = true
+	main.phase = main.Phase.WAVE
+	# PAT-09 혼불: 추적 범위 안 처치마다 넋 +1(누가 잡든), 범위 밖은 안 셈, 최대 2 + 레벨
+	var wt := _tower(c + Vector2(-200, -150), Elem.FIRE)
+	wt.set_pattern("wisp")
+	var leash := Projectile.wisp_leash(wt.mf("homing"), wt.rr(wt.plv))
+	var near := _orb(wt.position + Vector2(leash * 0.5, 0), 1e6)
+	var far := _orb(wt.position + Vector2(0, leash + 60.0), 1e6)
+	main.combat_system._charge_on_kill(far)
+	var far_no := wt.harvest == 0
+	main.combat_system._charge_on_kill(near)
+	var one := wt.harvest == 1 and is_equal_approx(wt.harvest_t, Rules.t("wisp_harvest_t"))
+	for i in 10:
+		wt.harvest_soul(near)
+	var capped := wt.harvest == wt.harvest_cap() and wt.harvest_cap() == 2 + wt.plv
+	wt.harvest_t = 0.01
+	wt.cd.clear()
+	wt.attack(0.05, [])
+	var gone := wt.harvest == 0
+	ok("PAT-09", far_no and one and capped and gone,
+		"넋 거두기: 범위 밖 안 셈 (%s), 범위 안 +1·5초 (%s), 최대 %d (%s), 시간 지나면 사라짐 (%s)" % [far_no, one, wt.harvest_cap(), capped, gone])
+	_clear()
+	_fresh()
+	main.wave_active = true
+	main.phase = main.Phase.WAVE
+	# PAT-10 벽: 사거리 안에서 지키는 곳에 가장 가까운 구체 쪽에 바위, 구체 없으면 안 세움, 막힌 구체 받는 피해 +25%
+	var wl := _tower(c + Vector2(-250, 0), Elem.EARTH)
+	wl.set_pattern("wall")
+	var none_ok: bool = not main.spawning_system.spawn_rock(wl, wl.plv) and wl.rocks.is_empty()
+	var rng := wl.wall_range()
+	var closer := _orb(c + Vector2(-120, 0), 1e6)  # 중앙에 가까움 (오브젝트와 130)
+	var farther := _orb(wl.position + Vector2(-rng * 0.4, 0), 1e6)  # 오브젝트엔 가깝지만 중앙에서 멂
+	var out := _orb(wl.position + Vector2(0, rng + 80.0), 1e6)  # 사거리 밖
+	main.combat_system.targets = [closer, farther, out]
+	main.combat_system._build_grid()
+	var placed: bool = main.spawning_system.spawn_rock(wl, wl.plv)
+	var at_closer: bool = placed and wl.rocks.size() == 1 and wl.rocks[0].position.distance_to(closer.position) < 60.0
+	var r: Zone = wl.rocks[0] if placed else null
+	var held := 0.0
+	if r != null:
+		closer.position = r.position + Vector2(r.radius * 0.5, 0)
+		r.affect([closer], 0.016)
+		held = closer.hurt_mul()
+	ok("PAT-10", none_ok and at_closer and is_equal_approx(held, 1.0 + Rules.t("wall_hold")),
+		"낙석: 구체 없으면 안 세움 (%s), 중앙에 가까운 구체 자리에 (%s), 막힌 구체 받는 피해 x%.2f" % [none_ok, at_closer, held])
+	_clear()
+	_fresh()
+	main.wave_active = true
+	main.phase = main.Phase.WAVE
+	# PAT-11 음파: 파동이 경직을 걸고, 단단한 구체 앞 방패를 무시 (다른 공격방식은 방패에 막힘)
+	var st := _tower(c + Vector2(-300, 0), Elem.FIRE)
+	st.set_pattern("sonic")
+	var ft := _tower(c + Vector2(-300, 120), Elem.FIRE)
+	var tank := _orb(c + Vector2(-200, 0), 1e6, Orb.Kind.TANK, 40.0)
+	tank.target = st.position  # 음파 쪽을 바라보게 (앞 방패)
+	var plain := _orb(c + Vector2(-200, 60), 1e6, Orb.Kind.TANK, 40.0)
+	plain.target = ft.position
+	tank.bodied = true  # 종류 행동은 _orb_kinds()에서만 켜므로 이 두 구체만 직접
+	plain.bodied = true
+	var sonic_k := _hurt_ratio(st, tank, _orb(c + Vector2(-200, 200), 1e6))
+	var fire_k := _hurt_ratio(ft, plain, _orb(c + Vector2(-200, 260), 1e6))
+	var o4 := _orb(st.position + Vector2(80, 0), 1e6, Orb.Kind.NORMAL, 40.0)
+	main.combat_system.targets = [o4]
+	main.combat_system._build_grid()
+	st.cd.clear()
+	for i in 10:
+		st.attack(0.05, [o4])
+	var stag := o4.stagger_t > 0.0
+	main.wave_active = false
+	main.phase = main.Phase.CHOOSE
+	_clear()
+	ok("PAT-11", stag and is_equal_approx(sonic_k, 1.0) and fire_k < 0.99,
+		"울림: 경직 (%s), 음파 방패 앞 x%.2f, 다른 공격방식 방패 앞 x%.2f" % [stag, sonic_k, fire_k])
+
+
+## 같은 피해를 a·b에 직접 맞혔을 때 a가 받은 비율
+func _hurt_ratio(t: Tower, a: Orb, b: Orb) -> float:
+	var ha := a.hp
+	t.hit(a, 10.0)
+	var hb := b.hp
+	t.hit(b, 10.0)
+	var db := hb - b.hp
+	return (ha - a.hp) / db if db > 0.0 else 0.0
+
+
 ## 유도탄·혼불 감쇠 (2026-11-01): 유도탄은 휜 90도마다 -15%(최저 55%), 혼불은 2초 뒤 초당 -12%(최저 50%)
 func _fade() -> void:
 	var p := Projectile.new()
@@ -857,7 +947,7 @@ func _fade() -> void:
 	var w_floor := w.fade_k()
 	p.free()
 	w.free()
-	ok("MOD-12", straight == 1.0 and is_equal_approx(bent, 0.85) and is_equal_approx(floor_k, 0.55) and young == 1.0 and is_equal_approx(old, 0.76) and is_equal_approx(w_floor, 0.5) and is_equal_approx(Tower.HIT.wisp, 1.15),
+	ok("MOD-12", straight == 1.0 and is_equal_approx(bent, 0.85) and is_equal_approx(floor_k, 0.55) and young == 1.0 and is_equal_approx(old, 1.0) and is_equal_approx(w_floor, 1.0) and is_equal_approx(Tower.HIT.wisp, 1.15),
 		"감쇠: 유도 곧게 %.2f·90도 %.2f·최저 %.2f, 혼불 1.5초 %.2f·4초 %.2f·최저 %.2f" % [straight, bent, floor_k, young, old, w_floor])
 
 

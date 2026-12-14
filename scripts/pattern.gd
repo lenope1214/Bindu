@@ -14,14 +14,14 @@ const PATTERNS := {
 	"chain": {"name": "연쇄 번개", "desc": "앞쪽 구체를 치고 주변으로 튀어요.", "from": Elem.ELECTRIC},
 	"gust": {"name": "돌풍", "desc": "넓은 바람이 지나가며 옆으로 밀어요.", "from": Elem.WIND},
 	"shard": {"name": "파편탄", "desc": "맞으면 파편 3개로 갈라져요.", "from": Elem.ICE},
-	"wall": {"name": "벽", "desc": "앞에 바위 벽을 세워 막아요. 무너질 때 둘레에 돌 파편이 나와요.", "from": Elem.EARTH},
+	"wall": {"name": "벽", "desc": "사거리 안에서 중앙에 가장 가까운 구체가 갈 자리에 바위를 떨어뜨려 막아요. 막힌 구체는 받는 피해가 25% 늘어요. 무너질 때 둘레에 돌 파편이 나와요.", "from": Elem.EARTH},
 	"vortex": {"name": "블랙홀", "desc": "구체가 가장 많이 모인 곳에 중력 우물을 떨어뜨려 가운데로 끌어모아요. 안에 든 구체가 다른 오브젝트에게 받은 피해 일부를 빨아들였다가 끝에 터지며 나눠 넣어요.", "from": Elem.DARK},
 	"laser": {"name": "레이저", "desc": "충전 후 화면 끝까지 관통해요.", "from": Elem.LIGHT},
 	"lob": {"name": "투척 장판", "desc": "느린 탄이 지나간 자리에 속성 장판이 남아요. 유도하면 휜 길 그대로 남아요.", "from": Elem.POISON},
 	"iron": {"name": "철구", "desc": "느리고 무거운 관통탄을 쏴요.", "from": Elem.METAL},
-	"sonic": {"name": "음파", "desc": "부채꼴로 퍼지는 파동이에요. 관통하고, 멀수록 약해져요.", "from": Elem.SOUND},
+	"sonic": {"name": "음파", "desc": "부채꼴로 퍼지는 파동이에요. 관통하고, 멀수록 약해져요. 맞은 구체는 잠깐 멈칫하고 돌진이 끊겨요. 방패와 껍질을 무시해요.", "from": Elem.SOUND},
 	"clock": {"name": "시계침", "desc": "앞쪽을 바늘이 왕복하며 훑어요.", "from": Elem.TIME},
-	"wisp": {"name": "혼불", "desc": "오브젝트 곁을 떠돌며 가까이 온 구체를 쫓아 때리는 혼불 2개가 나와요.", "from": Elem.SOUL},
+	"wisp": {"name": "혼불", "desc": "오브젝트 곁을 떠돌며 중앙에 가장 가까운 구체부터 쫓아 때리는 혼불 2개가 나와요. 추적 범위 안에서 구체가 죽을 때마다(누가 잡든) 혼불이 하나씩 더 나와요.", "from": Elem.SOUL},
 }
 
 const PATTERN_IDS := ["shot", "spray", "thorn", "stream", "chain", "gust", "shard", "wall", "vortex", "laser", "lob", "iron", "sonic", "clock", "wisp"]
@@ -63,7 +63,7 @@ const NO_MOD := {
 	"reflex": ["wisp", "vortex"],  # 이미 전방위로 구체를 찾는 공격
 	"pierce": ["thorn", "gust", "iron", "wisp"],  # 원래 모두 뚫는다 (혼불은 맞혀도 사라지지 않는다)
 	"bounce": ["thorn", "gust", "iron", "wisp"],  # 뚫고 나가서 튕길 일이 없다
-	"homing": ["wall", "wisp", "clock", "chain"],  # 벽은 정한 방향에만 세운다. 혼불은 원래 쫓아가서 유도를 못 넣는다 (2026-10-31 사용자). 시계침·연쇄 번개는 범위 공격이라 차이가 없다 (2026-11-01 측정, 사용자 승인)
+	"homing": ["wall", "wisp", "clock", "chain"],  # 벽은 구체가 갈 자리에 바로 떨어진다. 혼불은 원래 쫓아가서 유도를 못 넣는다 (2026-10-31 사용자). 시계침·연쇄 번개는 범위 공격이라 차이가 없다 (2026-11-01 측정, 사용자 승인)
 	"split": ["wall", "lob"],  # 바닥에 남아 때리는 피해는 분열을 일으키지 않는다 (블랙홀은 끝에서 터질 때 분열)
 }
 
@@ -123,7 +123,7 @@ static func no_mod_why(pat: String, mod: String) -> String:
 				return "%s은(는) 원래 구체를 쫓아가서 유도를 넣을 수 없어요." % pname(pat)
 			if pat in ["clock", "chain"]:
 				return "%s은(는) 범위를 훑는 공격이라 유도가 효과가 없어요." % pname(pat)
-			return "%s은(는) 정한 방향에만 세워져서 유도가 효과가 없어요." % pname(pat)
+			return "%s은(는) 구체가 갈 자리에 바로 떨어져서 유도가 효과가 없어요." % pname(pat)
 		"split":
 			return "%s은(는) 바닥에 남아 때리는 공격이라 분열이 일어나지 않아요." % pname(pat)
 	return "%s에는 %s이(가) 효과가 없어요." % [pname(pat), MODS[mod]["name"]]

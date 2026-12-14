@@ -576,5 +576,6 @@ func tick_effects(delta: float) -> void:
 
 func _charge_on_kill(o: Orb) -> void:
 	for t in session.towers.get_children():
+		t.harvest_soul(o)
 		if t.tg("charge") > 0 and t.position.distance_to(o.position) < Rules.t("charge_r"):
 			t.add_charge(o)

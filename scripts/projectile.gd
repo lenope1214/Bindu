@@ -243,6 +243,8 @@ func _chase(delta: float, r: float, cone: float, lim: float) -> void:
 			if not _can_chase(o, r, cone):
 				continue
 			var dd: float = o.position.distance_to(position)
+			if leash > 0.0:
+				dd = owner_tower.goal_dist(o)  # 혼불: 범위 안에서 지키는 곳에 가장 가까운 구체부터 (마지막 수비)
 			if owner_tower.chase_n.get(o.get_instance_id(), 0) >= CHASE_MAX:
 				if dd < fd:
 					fd = dd

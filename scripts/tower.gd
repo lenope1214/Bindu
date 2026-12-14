@@ -70,6 +70,8 @@ var recoil := 0.0  # 발사 반동
 var place_pop := 0.0  # 설치·겹치기 순간 커졌다 줄어드는 연출
 var rocks: Array = []
 var wisps: Array = []  # 떠 있는 범위 제한 혼불
+var harvest := 0  # 혼불 넋 거두기: 거둔 넋 수 (늘어난 혼불 수)
+var harvest_t := 0.0  # 혼불 넋 거두기: 남은 시간
 var in_zone := false  # 지금 장판(바닥 효과)으로 때리는 중인지 (후반 구체 갑옷·흐림은 장판 피해를 그대로 받는다)
 var in_rx := false  # 지금 특수 반응 공격 중인지 (hit 피해 계산용)
 var clock_ph := 0.0  # 시계침 위상
@@ -434,6 +436,19 @@ static func base_hit(p: String) -> Array:
 
 
 ## 범위 제한 혼불이 한꺼번에 떠 있는 수: 2 + 다중 발사.
+## 혼불 넋 거두기: 늘어날 수 있는 혼불 최대 수.
+func harvest_cap() -> int:
+	return roundi(Rules.t("wisp_harvest")) + plv
+
+
+## 혼불 넋 거두기: 추적 범위 안에서 구체가 죽었을 때.
+func harvest_soul(o: Orb) -> void:
+	if pattern != "wisp" or o.position.distance_to(position) > Projectile.wisp_leash(mf("homing"), rr(plv)):
+		return
+	harvest = mini(harvest + 1, harvest_cap())
+	harvest_t = Rules.t("wisp_harvest_t")
+
+
 func wisp_cap() -> int:
 	return 2 + roundi(mf("multi"))
 
@@ -521,7 +536,7 @@ func _range_text() -> String:
 		"clock": return "%d" % roundi(SHAPE.clock_len * rr(l) * s)
 		"lob": return "화면 끝까지 (%d부터 약해짐, 지나간 띠 반지름 %d)" % [roundi(far_start()), roundi(lob_r(l) * s)]
 		"vortex": return "%d 안 구체 무리에 (우물 반지름 %d)" % [roundi(well_range()), roundi((100.0 + 10.0 * (l - 1)) * s)]
-		"wall": return "앞 %d~ (벽 %d개)" % [roundi(90.0 * rr(l)), 2 + roundi(mf("multi"))]
+		"wall": return "%d 안 구체 앞에 떨어짐 (바위 %d개)" % [roundi(wall_range()), 2 + roundi(mf("multi"))]
 		"wisp": return "추적 범위 %d · 혼불 %d개" % [roundi(Projectile.wisp_leash(mf("homing"), rr(l))), wisp_cap()]
 		"shard": return "화면 끝까지 (파편 130)" if m("homing") == 0 else "%d (유도, 파편 130)" % roundi(Projectile.HOMING_TRAVEL)
 	if m("homing") > 0 and pattern in Pat.PROJECTILE:
@@ -1591,7 +1606,8 @@ func attack(delta: float, orbs: Array) -> void:
 		"wall":
 			rocks = rocks.filter(func(r): return is_instance_valid(r))
 			if _ready_to("p", Rules.t("wall_iv") / spd(l), dp) and rocks.size() < 2 + roundi(mf("multi")):
-				_spawning_port.spawn_rock(self, l)
+				if not _spawning_port.spawn_rock(self, l):
+					cd["p"] = 0.3  # 떨어뜨릴 구체가 없으면 아꼈다가 다시 찾는다
 		"vortex":
 			# 중력 우물 (2026-11-01 사용자 "블랙홀을 중력·흡수 컨셉으로"): 사거리 안 구체가 가장 빽빽한 곳에 떨어져
 			# 끌어모으고, 안에 든 구체가 다른 오브젝트에게 받은 피해 일부를 모았다가 끝에 터진다 (Zone.well).
@@ -1622,6 +1638,7 @@ func attack(delta: float, orbs: Array) -> void:
 				var R := sonic_r(l)
 				for d in dirs():
 					_cone(orbs, d, R, SHAPE.sonic_ang, func(o):
+						o.stagger(Rules.t("sonic_stagger"))  # 울림 (2026-12-14): 맞은 구체가 잠깐 멈칫, 돌진은 끊긴다
 						hit(o, HIT.sonic * pw(l) * mk * (1.0 - SHAPE.sonic_far * minf(o.position.distance_to(position) / R, 1.0))))
 		"clock":
 			# 바늘이 앞쪽 ±0.7라디안을 왕복한다. 한 번 훑을 때마다 같은 구체는 한 번씩
@@ -1639,11 +1656,16 @@ func attack(delta: float, orbs: Array) -> void:
 						hit(o, Rules.t("clock_dmg") * pw(l) * mk), ls[i])
 		"wisp":
 			wisps = wisps.filter(func(w): return is_instance_valid(w) and not w.is_queued_for_deletion())
-			var cap := wisp_cap()
-			if wisps.size() < cap and _ready_to("p", Projectile.WISP_RESPAWN / spd(l), dp):
+			# 넋 거두기 (2026-12-14 사용자 승인): 추적 범위 안에서 구체가 죽을 때마다(누가 잡든) 혼불이 하나씩 더 나온다
+			harvest_t -= dp
+			if harvest_t <= 0.0:
+				harvest = 0
+			var cap := wisp_cap() + harvest
+			var quick := harvest > 0 and wisps.size() < cap
+			if wisps.size() < cap and _ready_to("p", Rules.t("wisp_harvest_iv") if quick else Projectile.WISP_RESPAWN / spd(l), dp):
 				var pr: Projectile = _spawning_port.spawn_proj(self, "wisp", l, aim.rotated(randf_range(-0.8, 0.8)))
 				# 다중 발사: 혼불 수가 늘고, 모두 합친 세기는 다른 공격방식의 다중 발사와 같게 ((1 + 다중) x 한 발 배율)
-				pr.dmg *= mk * (1.0 + mf("multi")) * 2.0 / cap
+				pr.dmg *= mk * (1.0 + mf("multi")) * 2.0 / wisp_cap()
 				pr.form_init()
 				wisps.append(pr)
 	_set_fire([1.0, 1.0, ""])
@@ -1739,13 +1761,9 @@ func well_range() -> float:
 	return Rules.t("well_range") * rr(plv) * Rules.t("range_vortex")
 
 
-## 벽 바위 k번째 자리(오브젝트 기준). 처음 두 개는 앞으로 한 줄(90·150), 다중 발사로 늘어난 바위는 그 사이 양옆에 번갈아
-## (2026-10-30: 앞으로만 늘어서면 맨 앞 바위에 막힌 구체가 옆으로 비껴 나가 다중 발사가 피해를 0.65~0.76배로 깎던 것)
-static func rock_slot(d: Vector2, k: int, l: int) -> Vector2:
-	if k < 2:
-		return d * (90.0 + 60.0 * k) * rr_of("wall", l)
-	# 옆 벽은 앞 벽에 바짝 붙여(44) 넓은 담처럼 (56이면 틈으로 구체가 빠져 다중이 거의 놀았다, 2026-11-01)
-	return d * 120.0 * rr_of("wall", l) + d.orthogonal() * 44.0 * (1 + (k - 2) / 2) * (1.0 if k % 2 == 0 else -1.0)
+## 벽 낙석 사거리: 이 안 구체가 갈 자리에 바위를 떨어뜨린다 (공격방식 레벨·크기·range_wall). 예전 앞 90·150 고정 자리는 2026-12-14에 없앰
+func wall_range() -> float:
+	return Rules.t("wall_range") * rr(plv) * sz()
 
 
 ## 음파 사거리.
@@ -1949,11 +1967,7 @@ static func reflex_range_of(pat: String, l: int, total: int, size_n: float, wind
 		"sonic": return SHAPE.sonic_len * r * s
 		"clock": return SHAPE.clock_len * r * s
 		"lob": return _reflex_flight_range(LOB_RANGE * r, wind, weather)
-		"wall":
-			var farthest := 0.0
-			for k in 2 + roundi(multi):
-				farthest = maxf(farthest, rock_slot(Vector2.RIGHT, k, l).length())
-			return farthest + 28.0 * s
+		"wall": return Rules.t("wall_range") * r * s
 	if homing > 0.0 and pat in Pat.PROJECTILE:
 		return _reflex_flight_range(Projectile.HOMING_TRAVEL, wind, weather)
 	return 2000.0  # 화면 끝까지 날아가는 탄·레이저
@@ -2075,8 +2089,8 @@ func hit(o: Orb, dmg: float, k := 1.0, extra := {}, can_split := true, force_cri
 	var ap := mf("pierce") if not in_rx and m("pierce") > 0 and not pattern in Pat.PROJECTILE else 0.0
 	if o.late != "" and not in_rx and not in_zone:
 		d = o.late_direct(d, k, ap)  # 후반 구체 갑옷·흐림: 직접 맞힌 공격만
-	if o.bodied and not in_rx and not in_zone:
-		d = o.body_direct(d, position)  # 단단한 구체 앞 방패·껍질 구체: 직접 맞힌 공격만
+	if o.bodied and not in_rx and not in_zone and not (pattern == "sonic" and tag == ""):
+		d = o.body_direct(d, position)  # 음파 파동(울림)은 앞 방패·숨은 껍질을 무시한다 (2026-12-14)  # 단단한 구체 앞 방패·껍질 구체: 직접 맞힌 공격만
 	if o.jam == "leech" and not in_rx and o.silence_t <= 0.0:
 		leech()  # 흡수 구체: 맞힌 오브젝트 공격 속도를 빼앗는다 (침묵이면 못 함)
 	var rm := o.resist_mul(els)
@@ -3115,9 +3129,8 @@ static func draw_range(ci: CanvasItem, o: Vector2, d: Vector2, sp: Dictionary, f
 				_r_band(ci, lo, dd, 0.0, far, Rules.t("laser_w") * s, c)
 			"wall":
 				if i == 0:
-					var inner := Rect2(Vector2.ZERO, Meta.FIELD).grow(-100.0)  # main.spawn_rock처럼 전장 가장자리 안쪽
-					for k in 2 + md.get("multi", 0):
-						_r_circle(ci, (o + rock_slot(d, k, l)).clamp(inner.position, inner.end), 28.0 * s, c)
+					# 낙석 사거리: 이 안 구체가 갈 자리에 바위가 떨어진다 (Tower.wall_range와 같은 계산)
+					ci.draw_arc(o, Rules.t("wall_range") * pr * s, 0, TAU, 64, Color(c.r, c.g, c.b, 0.6 * c.a), 1.5)
 			"vortex":
 				# 중력 우물을 떨어뜨리는 사거리 (Tower.well_range와 같은 계산, 다중 발사여도 원 하나)
 				if i == 0:

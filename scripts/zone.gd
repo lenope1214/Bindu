@@ -261,6 +261,7 @@ func affect(orbs: Array, delta: float) -> void:
 				var away: Vector2 = (o.position - position).normalized()
 				o.position = position + away * (radius + o.radius())
 				o.root(0.1, false)
+				o.amp["hold"] = [Rules.t("wall_hold"), Rules.t("wall_hold_t")]  # 붙잡기: 막힌 구체는 받는 피해 +
 				# 속사는 바위를 다시 세우는 속도에만 (2026-12-14 사용자: 재건·피해 둘 다 곱해 속사 벽만 너무 셌다)
 				_hit(o, Rules.t("wall_dmg") * Tower.pw(level) * delta, delta * 3.0)
 				hp -= Rules.t("wall_drain") * (3.0 if o.kind == Orb.Kind.BOSS else 1.0) * delta

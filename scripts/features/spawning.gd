@@ -24,20 +24,34 @@ func spawn_zone(kind: String, l: int, pos: Vector2, t: Tower) -> Zone:
 
 
 ## 벽 공격방식: 발사 방향에 바위 벽. 오브젝트당 최대 2개(+다중 발사).
-func spawn_rock(t: Tower, l: int) -> void:
+## 낙석 (2026-12-14 사용자 승인): 바위는 오브젝트 앞 정한 자리가 아니라, 사거리(Tower.wall_range) 안에서
+## 지키는 곳에 가장 가까운 구체가 잠시 뒤 갈 자리에 떨어진다. 이미 바위가 막고 있는 구체(70 안)는 건너뛴다.
+## 떨어뜨릴 구체가 없으면 false (오브젝트가 0.3초 뒤 다시 찾는다).
+func spawn_rock(t: Tower, l: int) -> bool:
 	var session: BinduSession = self.session
 	t.rocks = t.rocks.filter(func(r): return is_instance_valid(r) and not r.is_queued_for_deletion())
 	if t.rocks.size() >= 2 + roundi(t.mf("multi")):
-		return
+		return false
 	# 바위는 화면 가장자리에서 100 안쪽에만 선다: 가장자리에 서면 막힌 구체가 화면 끝에 붙어
 	# 다른 오브젝트가 닿지 않는 곳에서 버티고 웨이브가 끝나지 않던 것 (폭풍 맵 66웨이브에서 4분 넘게)
 	var inner := session.viewport_system.arena().grow(-100.0)
-	# 빈 자리 중 앞쪽부터 (Tower.rock_slot). 가장자리에 밀려 같은 자리에 겹치는 바위는 세우지 않는다
-	for k in 2 + roundi(t.mf("multi")):
-		var p := (t.position + Tower.rock_slot(t.aim if t.auto_aim() else t.dir, k, l)).clamp(inner.position, inner.end)
-		if not t.rocks.any(func(r): return r.position.distance_to(p) < 40.0):
-			t.rocks.append(spawn_zone("rock", l, p, t))
-			return
+	var rng := t.wall_range()
+	var best: Orb = null
+	var bd := INF
+	for o in session.combat_system.near(t.position, rng):
+		if o.hp <= 0.0 or o.ghost or o.position.distance_to(t.position) > rng:
+			continue
+		if t.rocks.any(func(r): return r.position.distance_to(o.position) < 70.0):
+			continue
+		var g := t.goal_dist(o)
+		if g < bd:
+			bd = g
+			best = o
+	if best == null:
+		return false
+	var p: Vector2 = (best.position + best.walk_vel * Rules.t("wall_lead")).clamp(inner.position, inner.end)
+	t.rocks.append(spawn_zone("rock", l, p, t))
+	return true
 
 
 ## 연쇄 번개 표시 (맨 위 층).

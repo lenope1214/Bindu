@@ -112,7 +112,7 @@ func targeting_summary(tw: Tower) -> String:
 	if tw.auto_aim():
 		return "위험 우선 · 비슷하면 정한 방향 선호"
 	if tw.pattern == "wisp":
-		return "혼불: 범위 안 구체 추적"
+		return "혼불: 범위 안 위험한 구체부터 추적"
 	if tw.pattern == "vortex":
 		return "블랙홀: 구체가 모인 곳"
 	return "정한 방향으로 공격"
