@@ -59,6 +59,7 @@ var reflex_target: Orb = null
 var aim := Vector2.RIGHT  # 유도 강화로 살짝 돈 실제 공격 방향
 var cd := {}  # 공격별 쿨다운
 var fx := {}  # 공격별 이펙트 남은 시간
+var eclipse_pts := PackedVector2Array()  # 일식: 마지막으로 친 구체 자리(고리 그림, 전장 좌표)
 var t := 0.0
 var dealt := 0.0  # 이번(또는 지난) 웨이브에 준 피해
 var rx_dealt := 0.0  # 그중 특수 반응 피해 (측정·표시용)
@@ -381,7 +382,7 @@ static func lob_r(l: int) -> float:
 ## 공격방식 Lv1의 공격 간격(초). attack()과 같은 값. 분사는 계속 뿜어서 없음, 시계침은 한 번 훑는 시간.
 ## (온라인 패치 rules "Tower.BASE_IV.<공격방식>")
 static var BASE_IV := {"shot": 0.5, "thorn": 0.35, "gust": 1.5, "shard": 0.9, "iron": 1.5, "stream": 1.0, "chain": 1.3,
-	"wall": 3.5, "vortex": 5.0, "laser": 2.0, "lob": 1.6, "sonic": 1.0, "clock": 0.8, "wisp": 0.6}
+	"wall": 3.5, "vortex": 5.0, "laser": 2.0, "lob": 1.6, "sonic": 1.0, "clock": 0.8, "wisp": 0.6, "eclipse": 5.0}
 
 ## 공격방식 한 번 맞힐 때의 기본 피해(Lv1, 배율 전). attack()·projectile.gd가 이 값을 쓴다 (온라인 패치 rules "Tower.HIT.<공격방식>").
 ## 시계침·벽·블랙홀·투척 장판은 Rules 키(clock_dmg·wall_dmg·vortex_end)와 LOB_DPS.
@@ -397,6 +398,7 @@ static var HIT := {
 	"sonic": 2.6,  # 음파 가까이 (끝에서는 SHAPE sonic_far만큼 약함)
 	"spray": 5.5,  # 분사 초당
 	"stream": 3.0,  # 물줄기 뿜는 동안 초당
+	"eclipse": 11.5,  # 일식 한 번에 구체 한 마리마다 (같은 레벨 직선탄 초당 피해 1.2초어치: 2.4 x 2.0 / 0.5 x 1.2)
 }
 ## 공격 모양 (온라인 패치 rules "Tower.SHAPE.<이름>"). 길이는 공격방식 레벨 사거리·range_<id>·크기 강화를 곱한다.
 static var SHAPE := {
@@ -423,6 +425,7 @@ const HIT_DESC := {
 	"wisp": "혼불마다 공격 간격에 한 번", "chain": "한 번 튈 때", "laser": "한 번, 모두 뚫음", "sonic": "가까이, 끝에서는 절반",
 	"clock": "한 번 훑을 때", "vortex": "터질 때 + 모은 피해, 안에서 초당 %s", "lob": "지나간 띠 안 초당, %s초 남음", "spray": "초당, 계속 뿜음",
 	"stream": "뿜는 동안 초당, %s초", "wall": "벽에 막힌 동안 초당, 무너질 때 둘레 %s",
+	"eclipse": "화면의 구체마다 한 번",
 }
 
 
@@ -544,6 +547,7 @@ func _range_text() -> String:
 		"vortex": return "%d 안 구체 무리에 (우물 반지름 %d)" % [roundi(well_range()), roundi((100.0 + 10.0 * (l - 1)) * s)]
 		"wall": return "%d 안 구체 앞에 떨어짐 (바위 %d개)" % [roundi(wall_range()), 2 + roundi(mf("multi"))]
 		"wisp": return "추적 범위 %d · 혼불 %d개" % [roundi(Projectile.wisp_leash(mf("homing"), rr(l))), wisp_cap()]
+		"eclipse": return "화면 전체"
 		"shard": return "화면 끝까지 (파편 130)" if m("homing") == 0 else "%d (유도, 파편 130)" % roundi(Projectile.HOMING_TRAVEL)
 	if m("homing") > 0 and pattern in Pat.PROJECTILE:
 		return "%d (유도)" % roundi(Projectile.HOMING_TRAVEL)
@@ -1489,6 +1493,29 @@ static func _float(v: Variant) -> float:
 
 # ---------- 공격 ----------
 
+## 일식 한 번: orbs(전장 안 구체) 모두에 같은 피해, 속성 효과는 eclipse_fx만큼. 구체마다 보라 고리(공격 모양, 효과 끄기에도 보임).
+## 화면 어둡게는 꾸밈이라 효과 끄기·x8 이상에서 안 하고, 실제 시간 2.5초에 한 번만(field_view.eclipse_screen).
+const ECLIPSE_FX_T := 0.4
+const ECLIPSE_MARKS := 80  # 고리를 그리는 구체 수 상한 (피해는 모두에게)
+func _eclipse(orbs: Array, l: int) -> void:
+	if main:
+		main.eclipse_gap_t = Rules.t("eclipse_gap")
+	var d: float = HIT.eclipse * pw(l)
+	var k := Rules.t("eclipse_fx")
+	var pts := PackedVector2Array()
+	for o in orbs.duplicate():
+		if not is_instance_valid(o) or o.hp <= 0.0:
+			continue
+		if pts.size() < ECLIPSE_MARKS:
+			pts.append(o.position)
+		hit(o, d, k)
+	eclipse_pts = pts
+	fx["eclipse"] = ECLIPSE_FX_T
+	if main and main.game_speed < 8.0:
+		main.field_view_system.eclipse_screen()
+	queue_redraw()
+
+
 func _ready_to(key, interval: float, delta: float) -> bool:
 	var v: float = cd.get(key, 0.0) - delta
 	if v <= 0.0:
@@ -1762,6 +1789,15 @@ func attack(delta: float, orbs: Array) -> void:
 					cd["p"] = 0.3
 				for p in spots:
 					_spawning_port.spawn_zone("vortex", l, p, self).well()
+		"eclipse":
+			# 일식 (2026-12-14 사용자 "실제 오브젝트로 맵 전체 공격"): 충전이 차면 전장 안 모든 구체를 한 번에 친다.
+			# 구체가 없거나 다른 일식이 막 터졌으면(main.eclipse_gap_t) 충전을 채운 채 기다린다
+			var c0: float = cd.get("p", 0.0)
+			if c0 > 0.0:
+				cd["p"] = maxf(c0 - dp, 0.0)
+				queue_redraw()  # 둘레 충전 막대
+			elif not orbs.is_empty() and (main == null or main.eclipse_gap_t <= 0.0) and _ready_to("p", BASE_IV.eclipse / spd(l), dp):
+				_eclipse(orbs, l)
 		"laser":
 			if _ready_to("p", BASE_IV.laser / spd(l), dp):
 				fx["laser"] = 0.3
@@ -3131,6 +3167,10 @@ func _draw_barrel() -> void:
 		"wisp":
 			draw_circle(b + d * (RADIUS + 4.0), 4.0, w)
 			draw_circle(b + d * (RADIUS + 4.0) - d * 6.0, 2.5, Color(w, 0.6))
+		"eclipse":
+			# 가운데 초승달: 해 위를 달이 가린 모양 (방향 없음)
+			draw_circle(Vector2.ZERO, RADIUS * 0.45, Color(1.0, 0.86, 0.5))
+			draw_circle(Vector2(RADIUS * 0.16, -RADIUS * 0.1), RADIUS * 0.42, Color(0.12, 0.08, 0.2))
 		_:
 			draw_line(b + d * RADIUS * 0.4, b + d * (RADIUS + 10.0), w, 3.0)
 			if pattern == "shard":
@@ -3151,6 +3191,17 @@ func _draw_attack() -> void:
 				var ds := dirs()
 				for i in ds.size():
 					_draw_wave(ds[i], FAR, SHAPE.stream_w * 0.5 * s, 0.05, c, 7.0 * s, ls[i])
+		"eclipse":
+			var f: float = fx.get("eclipse", 0.0)
+			var ec := Color(0.8, 0.67, 1.0)
+			if f > 0.0:
+				var k: float = f / ECLIPSE_FX_T  # 1 → 0
+				for pt in eclipse_pts:
+					draw_arc(pt - position, 10.0 + 18.0 * k, 0, TAU, 20, Color(ec, 0.9 * k), 3.0)
+				draw_arc(Vector2.ZERO, RADIUS + 8.0 + 40.0 * (1.0 - k), 0, TAU, 40, Color(ec, 0.8 * k), 3.0)
+			else:
+				var ch: float = clampf(1.0 - cd.get("p", 0.0) / (BASE_IV.eclipse / spd(l)), 0.0, 1.0)
+				draw_arc(Vector2.ZERO, RADIUS + 6.0, -PI / 2.0, -PI / 2.0 + TAU * ch, 40, Color(ec, 0.35 + 0.55 * ch), 3.0)
 		"laser":
 			var f: float = fx.get("laser", 0.0)
 			var ls := lanes()

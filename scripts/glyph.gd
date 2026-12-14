@@ -189,6 +189,17 @@ static func pat(ci: CanvasItem, id: String, c: Vector2, s: float, k := Color.WHI
 			ci.draw_arc(c, s * 0.85, 0, TAU, 20, k, w)
 			ci.draw_line(c, c + Vector2(0, -s * 0.6), k, w)
 			ci.draw_line(c, c + Vector2(s * 0.45, 0), k, w)
+		"eclipse":
+			# 일식: 초승달(바깥 원 - 안쪽 원) + 둘레 빛무리 점
+			var cr := PackedVector2Array()
+			for i in 17:
+				cr.append(c + Vector2.from_angle(PI * 0.5 + PI * i / 16.0) * s * 0.7)
+			for i in 17:
+				var ang := PI * 1.5 - PI * i / 16.0
+				cr.append(c + Vector2(s * 0.28, 0) + Vector2(cos(ang) * s * 0.42, sin(ang) * s * 0.7))
+			ci.draw_colored_polygon(cr, k)
+			for i in 8:
+				ci.draw_circle(c + Vector2.from_angle(TAU * i / 8.0) * s * 0.98, s * 0.08, Color(k, 0.6))
 		"wisp":
 			ci.draw_arc(c, s * 0.75, 0, TAU, 20, Color(k, 0.35), w * 0.7)
 			ci.draw_circle(c, s * 0.2, k)

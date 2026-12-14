@@ -84,6 +84,7 @@ func run_case(pat: String, els: Dictionary, mods: Dictionary, trigs: Dictionary,
 	main.combo_t = 999.0
 	main.wells.clear()
 	main.side_big_t = 0.0
+	main.eclipse_gap_t = 0.0
 	main.eclipse_cd = 0.0
 	main.eclipse_flash = 0.0
 	main.particles.clear()

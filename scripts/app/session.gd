@@ -151,6 +151,7 @@ var danger_lv := 0  # 중앙 위험 단계: 0 보통, 1 체력 50% 이하, 2 25%
 var wave_dmg := 0  # 이번 웨이브에 중앙이 잃은 체력
 var eclipse_flash := 0.0  # 일식 순간 화면 어둡게
 var side_big_t := 0.0  # 큰 보조 공격이 화면을 차지하는 남은 시간 (Side.BIG_LOCK, 하나씩만)
+var eclipse_gap_t := 0.0  # 공격방식 일식: 다른 일식 오브젝트가 터지기까지 남은 게임 시간 (rules.eclipse_gap)
 var eclipse_cd := 0.0  # 화면 전체 일식 연출 쉬는 시간(실제 시간). 오브젝트 여럿의 일식이 번갈아 화면을 깜빡이지 않게
 var core_disp := float(CORE_MAX_HP)  # 중앙 체력 표시(부드럽게 변함)
 var kills := 0

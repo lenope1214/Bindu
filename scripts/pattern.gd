@@ -21,10 +21,11 @@ const PATTERNS := {
 	"iron": {"name": "철구", "desc": "느리고 무거운 관통탄을 쏴요.", "from": Elem.METAL},
 	"sonic": {"name": "음파", "desc": "부채꼴로 퍼지는 파동이에요. 관통하고, 멀수록 약해져요. 맞은 구체는 잠깐 멈칫하고 돌진이 끊겨요. 방패와 껍질을 무시해요.", "from": Elem.SOUND},
 	"clock": {"name": "시계침", "desc": "앞쪽을 바늘이 왕복하며 훑어요.", "from": Elem.TIME},
+	"eclipse": {"name": "일식", "desc": "충전이 차면 화면의 모든 구체를 한 번에 쳐요. 구체가 많을수록 강하고, 한 마리에게는 약해요. 속성 효과는 60%만 실려요. 일식 오브젝트가 여럿이면 하나씩 번갈아 터져요.", "from": Elem.DARK},
 	"wisp": {"name": "혼불", "desc": "오브젝트 곁을 떠돌며 중앙에 가장 가까운 구체부터 쫓아 때리는 혼불 2개가 나와요. 추적 범위 안에서 구체가 죽을 때마다(누가 잡든) 혼불이 하나씩 더 나와요.", "from": Elem.SOUL},
 }
 
-const PATTERN_IDS := ["shot", "spray", "thorn", "stream", "chain", "gust", "shard", "wall", "vortex", "laser", "lob", "iron", "sonic", "clock", "wisp"]
+const PATTERN_IDS := ["shot", "spray", "thorn", "stream", "chain", "gust", "shard", "wall", "vortex", "laser", "lob", "iron", "sonic", "clock", "wisp", "eclipse"]
 
 const ALL_IDS := PATTERN_IDS
 
@@ -60,11 +61,12 @@ static func mod_ids() -> Array:
 ## 이 강화가 든 오브젝트는 그 공격방식으로 바꿀 수도 없다.
 ## 새 공격방식을 넣을 때 여기에 같이 적는다.
 const NO_MOD := {
-	"reflex": ["wisp", "vortex"],  # 이미 전방위로 구체를 찾는 공격
-	"pierce": ["thorn", "gust", "iron", "wisp"],  # 원래 모두 뚫는다 (혼불은 맞혀도 사라지지 않는다)
-	"bounce": ["thorn", "gust", "iron", "wisp"],  # 뚫고 나가서 튕길 일이 없다
-	"homing": ["wall", "wisp", "clock", "chain"],  # 벽은 구체가 갈 자리에 바로 떨어진다. 혼불은 원래 쫓아가서 유도를 못 넣는다 (2026-10-31 사용자). 시계침·연쇄 번개는 범위 공격이라 차이가 없다 (2026-11-01 측정, 사용자 승인)
-	"split": ["wall", "lob"],  # 바닥에 남아 때리는 피해는 분열을 일으키지 않는다 (블랙홀은 끝에서 터질 때 분열)
+	"reflex": ["wisp", "vortex", "eclipse"],  # 이미 전방위로 구체를 찾는 공격 (일식은 화면 전체)
+	"multi": ["eclipse"],  # 일식은 화면 전체를 한 번에 쳐서 더 나갈 공격이 없다
+	"pierce": ["thorn", "gust", "iron", "wisp"],  # 일식은 "그 밖의 공격"처럼 피해·보호막·갑옷 쪽으로 받는다  # 원래 모두 뚫는다 (혼불은 맞혀도 사라지지 않는다)
+	"bounce": ["thorn", "gust", "iron", "wisp", "eclipse"],  # 뚫고 나가서 튕길 일이 없다
+	"homing": ["wall", "wisp", "clock", "chain", "eclipse"],  # 벽은 구체가 갈 자리에 바로 떨어진다. 혼불은 원래 쫓아가서 유도를 못 넣는다 (2026-10-31 사용자). 시계침·연쇄 번개는 범위 공격이라 차이가 없다 (2026-11-01 측정, 사용자 승인)
+	"split": ["wall", "lob", "eclipse"],  # 바닥에 남아 때리는 피해는 분열을 일으키지 않는다 (블랙홀은 끝에서 터질 때 분열)
 }
 
 
@@ -115,6 +117,8 @@ static func mod_ok(pat: String, mod: String) -> bool:
 static func no_mod_why(pat: String, mod: String) -> String:
 	if mod_ok(pat, mod):
 		return ""
+	if pat == "eclipse":
+		return "%s은(는) 화면의 모든 구체를 한 번에 쳐서 %s이(가) 효과가 없어요." % [pname(pat), MODS[mod]["name"]]
 	match mod:
 		"pierce", "bounce":
 			return "%s은(는) 원래 모두 뚫고 나가서 %s이(가) 효과가 없어요." % [pname(pat), MODS[mod]["name"]]
@@ -163,6 +167,7 @@ const TRIG_COLOR := Color(1.0, 0.55, 0.45)
 const BRIEF := {
 	"pat": {
 		"vortex": "구체가 모인 곳에 우물을 만들어 끌어모아요. 다른 오브젝트에게 받은 피해 일부를 모아 마지막에 터뜨려요.",
+		"eclipse": "충전이 차면 화면의 모든 구체를 한 번에 쳐요. 구체가 많을수록 강하고 한 마리에게는 약해요.",
 	},
 	"mod": {
 		"multi": "공격이 하나 더 나가요. 벽·블랙홀·투척 장판을 빼고 하나하나의 피해는 줄어요.",

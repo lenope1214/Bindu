@@ -264,6 +264,10 @@ func _alive_count(n: Node) -> int:
 
 func _resolve(delta: float, preview := false) -> void:
 	var session: BinduSession = self.session
+	# 큰 보조 공격·일식 차례 (게임 시간, 공격 예시도 같은 경로). 2026-11-05 main.gd 충돌 정리 때 큰 보조 공격 줄이 빠져
+	# 판마다 처음 한 번만 나오던 것을 되돌림 (2026-12-14)
+	session.side_big_t = maxf(session.side_big_t - delta, 0.0)
+	session.eclipse_gap_t = maxf(session.eclipse_gap_t - delta, 0.0)
 	var us := Time.get_ticks_usec() if session.prof_on else 0
 	var rect := session.viewport_system.arena().grow(40.0)
 	if preview and preview_focus != null:

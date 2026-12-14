@@ -119,6 +119,8 @@ func targeting_summary(tw: Tower) -> String:
 		return "혼불: 범위 안 위험한 구체부터 추적"
 	if tw.pattern == "vortex":
 		return "블랙홀: 구체가 모인 곳"
+	if tw.pattern == "eclipse":
+		return "일식: 화면의 모든 구체"
 	return "정한 방향으로 공격"
 
 
@@ -416,7 +418,7 @@ func _pat_preview(r: Rect2, pat: String, e: int, iv: float, far: bool, dmg: Stri
 	var orbs := [o.x + (full - o.x) * 0.5, minf(full + 18.0, endx - 30), endx - 18.0] if far else [o.x + (full - o.x) * 0.45, o.x + (full - o.x) * 0.8]
 	var period := clampf(iv, 0.25, 1.0) if iv > 0.0 else 0.0
 	match pat:
-		"spray", "stream", "sonic", "clock", "vortex", "lob", "wall", "laser":
+		"spray", "stream", "sonic", "clock", "vortex", "lob", "wall", "laser", "eclipse":
 			_area_anim(o, full, endx, pat, col, period, orbs, dmg)
 		_:
 			_shot_anim(o, full, endx, col, period, orbs, dmg, far)
@@ -465,6 +467,13 @@ func _area_anim(o: Vector2, full: float, endx: float, pat: String, col: Color, p
 			draw_rect(Rect2(o.x + 6, o.y + 8, (x - o.x), 4), Color(col, 0.25))
 		"wall":
 			draw_rect(Rect2(o.x + reach * 0.35, o.y - 22, 6, 44), Color(col, 0.6 + 0.3 * sin(t * 6.0)))
+		"eclipse":
+			# 충전 고리가 차오르다 터지면 모든 구체에 고리가 한꺼번에
+			if ph < 0.35:
+				for ox in orbs:
+					draw_arc(Vector2(ox, o.y), 10.0 + 14.0 * (1.0 - ph / 0.35), 0, TAU, 20, Color(col, 1.0 - ph / 0.35), 2.5)
+			else:
+				draw_arc(o, 17, -PI / 2.0, -PI / 2.0 + TAU * (ph - 0.35) / 0.65, 24, Color(col, 0.8), 3)
 	if ph < 0.35:
 		for ox in orbs:
 			_txt(Vector2(ox - 8, o.y - 14 - ph * 30), dmg, 11, Color(GOLD, 1.0 - ph * 2.5))

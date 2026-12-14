@@ -751,6 +751,7 @@ func _attacks() -> void:
 	_clear()
 	_well()
 	_weak_pats()
+	_eclipse_pat()
 	_fade()
 	await _far()
 	ok("PAT-04", silent.is_empty(), "공격방식 %d개 모두 앞에서 다가오는 구체에 피해 (못 맞힘: %s)" % [Pat.PATTERN_IDS.size(), str(silent)])
@@ -842,6 +843,49 @@ func _well() -> void:
 
 
 ## 혼불 넋 거두기·벽 낙석+붙잡기·음파 울림 (2026-12-14 사용자 승인 "추천안 셋 다 구현")
+## PAT-12 일식 (2026-12-14): 충전이 차면 전장 안 모든 구체(멀리 있어도)에 같은 피해 한 번, 효과 비율 eclipse_fx,
+## 일식 오브젝트끼리는 eclipse_gap 간격, 구체가 없으면 충전을 채운 채 기다림, 탄 강화(다중·유도·분열·튕김·자동 조준)는 못 넣음
+func _eclipse_pat() -> void:
+	_fresh()
+	var c: Vector2 = main.viewport_system.center()
+	main.wave_active = true
+	main.phase = main.Phase.WAVE
+	main.eclipse_gap_t = 0.0
+	var et := _tower(c + Vector2(-300, 200), Elem.FIRE)
+	et.set_pattern("eclipse")
+	et.cd.clear()
+	et.attack(0.05, [])
+	var waits: bool = float(et.cd.get("p", 0.0)) <= 0.0 and main.eclipse_gap_t == 0.0
+	var spots := [Vector2(500, -250), Vector2(-500, -250), Vector2(450, 250), Vector2(0, -300), Vector2(-100, 0)]
+	var orbs: Array = []
+	for sp in spots:
+		orbs.append(_orb(c + sp, 1e6))
+	et.attack(0.05, orbs)
+	var lost: Array = orbs.map(func(o): return 1e6 - o.hp)
+	var all_hit := true
+	for d in lost:
+		all_hit = all_hit and d > 0.0 and absf(d - lost[0]) < lost[0] * 0.01
+	var cool: bool = is_equal_approx(float(et.cd["p"]), Tower.BASE_IV.eclipse / Tower.spd(et.plv)) and et.fx.get("eclipse", 0.0) > 0.0
+	var gap: bool = is_equal_approx(main.eclipse_gap_t, Rules.t("eclipse_gap"))
+	var et2 := _tower(c + Vector2(300, 200), Elem.WATER)
+	et2.set_pattern("eclipse")
+	et2.cd.clear()
+	var hp1: float = orbs[0].hp
+	et2.attack(0.05, orbs)
+	var held: bool = orbs[0].hp == hp1
+	main.eclipse_gap_t = 0.0
+	et2.attack(0.05, orbs)
+	var after: bool = orbs[0].hp < hp1
+	var blocked := true
+	for mod in ["multi", "homing", "split", "bounce", "reflex"]:
+		blocked = blocked and not Pat.mod_ok("eclipse", mod) and Pat.no_mod_why("eclipse", mod) != ""
+	var info: bool = et.range_text() == "화면 전체" and Pat.mod_ok("eclipse", "pierce") and Pat.mod_ok("eclipse", "rapid") and Pat.mod_ok("eclipse", "size")
+	ok("PAT-12", waits and all_hit and cool and gap and held and after and blocked and info,
+		"일식: 구체 없으면 기다림 (%s), 멀리까지 모두 같은 피해 (%s), 충전 %.1f초 (%s), 일식끼리 간격 (%s·막힘 %s·풀림 %s), 탄 강화 막힘 (%s), 화면 전체 표시 (%s)" % [waits, all_hit, Tower.BASE_IV.eclipse / Tower.spd(et.plv), cool, gap, held, after, blocked, info])
+	main.eclipse_gap_t = 0.0
+	_clear()
+
+
 func _weak_pats() -> void:
 	_fresh()
 	var c: Vector2 = main.viewport_system.center()
@@ -1192,7 +1236,7 @@ func _reflex() -> void:
 	var save_ok := restored.m("reflex") == 1 and not restored.can_take(card)
 	restored.free()
 	var blocked := true
-	for pat in ["wisp", "vortex"]:
+	for pat in ["wisp", "vortex", "eclipse"]:
 		blocked = blocked and not t.can_pattern(pat) and not Pat.mod_ok(pat, "reflex")
 	ok("MOD-13", selectable and cap_ok and save_ok and blocked, "반응: 카드 후보·오브젝트당 1개(랭크/도파민)·저장 복원·무효 조합")
 	# 사거리 밖·죽은 구체 무시, 뒤·옆의 최근접 구체로 즉시 회전. 유도와 함께도 동일.
@@ -2841,7 +2885,11 @@ func _side() -> void:
 		if group[i].hp < hp0[i]:
 			n_hit += 1
 	var waits: bool = n_hit == 1 and ot.side_n == int(Rules.t("side_big_n")) - 1 and float(ot.src.get("share:side_big", 0.0)) == 0.0
-	ok("SIDE-04", waits, "큰 보조 공격은 화면에 하나씩: 다른 오브젝트는 보통 보조 공격, 차례는 다음으로 미룸 (맞은 수 %d)" % n_hit)
+	# 화면을 차지하는 시간은 게임 시간으로 줄어 다음 큰 보조 공격이 나옴 (2026-11-05~12-14 줄지 않아 판마다 한 번뿐이던 버그)
+	main.to_spawn = 0
+	main.combat_system._sim_step(Side.BIG_LOCK + 0.05)
+	var unlocked: bool = main.side_big_t == 0.0
+	ok("SIDE-04", waits and unlocked, "큰 보조 공격은 화면에 하나씩: 다른 오브젝트는 보통 보조 공격, 차례는 다음으로 미룸 (맞은 수 %d), %.1f초 뒤 다시 나옴 (%s)" % [n_hit, Side.BIG_LOCK, unlocked])
 	main.side_big_t = 0.0
 	_clear()
 

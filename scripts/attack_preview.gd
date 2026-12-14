@@ -105,6 +105,7 @@ func _reset(peers: Array, context: Dictionary) -> void:
 	world.eclipse_cd = 0.0
 	world.eclipse_flash = 0.0
 	world.side_big_t = 0.0
+	world.eclipse_gap_t = 0.0
 	world.field_view_system.fx_k = 0.5 if Meta.fx_low else 1.0
 	copies.clear()
 	for peer: Tower in peers:
