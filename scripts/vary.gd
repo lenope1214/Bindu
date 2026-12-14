@@ -8,10 +8,10 @@ class_name Vary
 ## 수치는 온라인 패치 rules의 vary_* 키 (Rules.TUNE).
 
 const EVENTS := {
-	"eclipse": {"name": "일식", "desc": "빛 피해 -{m}%, 어둠 피해 +{p}%"},
-	"white": {"name": "백야", "desc": "어둠 피해 -{m}%, 빛 피해 +{p}%"},
-	"flow": {"name": "속성의 날", "desc": "{up} 피해 +{p}%, {down} 피해 -{m}%"},
-	"form": {"name": "공격방식의 날", "desc": "{up} 피해 +{p}%, {down} 피해 -{m}%"},
+	"eclipse": {"name": "일식", "desc": "어둠 피해 +{p}%"},
+	"white": {"name": "백야", "desc": "빛 피해 +{p}%"},
+	"flow": {"name": "속성의 날", "desc": "{up} 피해 +{p}%"},
+	"form": {"name": "공격방식의 날", "desc": "{up} 피해 +{p}%"},
 	"gold": {"name": "황금 무리", "desc": "처치 점수 x2, 구체 속도 +15%"},
 	"shell": {"name": "굳은 구체", "desc": "모든 구체가 굳셈(밀기·감속·기절·냉기 절반), 체력 -15%"},
 	"swarm": {"name": "둘로 나뉘는 구체", "desc": "모든 구체가 죽으면 둘로 나뉨, 체력 -25%"},
@@ -123,19 +123,20 @@ static func _roll_event() -> Dictionary:
 	var id: String = ids.pick_random()
 	var k := _k()
 	var ev := {"id": id, "el": {}, "pt": {}}
+	# 올리는 쪽만 (2026-12-14 사용자: 주력이 10웨이브 동안 -40%가 되면 피해가 갑자기 꺾임)
 	match id:
 		"eclipse":
-			ev["el"] = {Elem.LIGHT: 1.0 - k, Elem.DARK: 1.0 + k}
+			ev["el"] = {Elem.DARK: 1.0 + k}
 		"white":
-			ev["el"] = {Elem.DARK: 1.0 - k, Elem.LIGHT: 1.0 + k}
+			ev["el"] = {Elem.LIGHT: 1.0 + k}
 		"flow":
 			var es := Elem.ALL.duplicate()
 			es.shuffle()
-			ev["el"] = {es[0]: 1.0 + k, es[1]: 1.0 + k, es[2]: 1.0 - k}
+			ev["el"] = {es[0]: 1.0 + k, es[1]: 1.0 + k}
 		"form":
 			var ps: Array = Pat.PATTERN_IDS.duplicate()
 			ps.shuffle()
-			ev["pt"] = {ps[0]: 1.0 + k, ps[1]: 1.0 + k, ps[2]: 1.0 - k}
+			ev["pt"] = {ps[0]: 1.0 + k, ps[1]: 1.0 + k}
 	return ev
 
 
@@ -229,12 +230,12 @@ static func _ev_in(v: Variant) -> Dictionary:
 		return {}
 	var ev := {"id": v["id"], "el": {}, "pt": {}}
 	for p in v.get("el", []):
-		if p is Array and p.size() == 2 and int(p[0]) in Elem.ALL:
+		if p is Array and p.size() == 2 and int(p[0]) in Elem.ALL and float(p[1]) >= 1.0:  # 예전 저장의 깎는 값은 버림
 			ev["el"][int(p[0])] = float(p[1])
 	var pt: Variant = v.get("pt", {})
 	if pt is Dictionary:
 		for id in pt:
-			if id in Pat.PATTERN_IDS:
+			if id in Pat.PATTERN_IDS and float(pt[id]) >= 1.0:
 				ev["pt"][id] = float(pt[id])
 	return ev
 

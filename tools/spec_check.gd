@@ -2255,14 +2255,19 @@ func _vary() -> void:
 	var pid: String = Vary.next_event.get("id", "")
 	Vary.rest(10)
 	var active: bool = Vary.ev_id() == pid and Vary.next_event.is_empty()
-	Vary.event = {"id": "eclipse", "el": {Elem.LIGHT: 0.6, Elem.DARK: 1.4}, "pt": {}}
-	var ecl: bool = is_equal_approx(Vary.tower_mul({Elem.LIGHT: 2}, "shot"), 0.6) and is_equal_approx(Vary.tower_mul({Elem.LIGHT: 1, Elem.DARK: 1}, "shot"), 1.0)
+	Vary.event = {"id": "eclipse", "el": {Elem.DARK: 1.4}, "pt": {}}
+	var ecl: bool = is_equal_approx(Vary.tower_mul({Elem.LIGHT: 2}, "shot"), 1.0) and is_equal_approx(Vary.tower_mul({Elem.LIGHT: 1, Elem.DARK: 1}, "shot"), 1.2)
+	for i in 60:  # 속성·공격방식 이벤트는 올리는 쪽만 (깎는 값 없음)
+		var rv: Dictionary = Vary._roll_event()
+		for v in rv["el"].values() + rv["pt"].values():
+			if v < 1.0:
+				ecl = false
 	Vary.event = {"id": "gold", "el": {}, "pt": {}}
 	var gold: bool = Vary.score_k() == 2.0 and Vary.spd_k() > 1.0
 	Vary.event = {"id": "shell", "el": {}, "pt": {}}
 	var shell: bool = main.spawning_system._roll_orb(15)["sturdy"]
 	Vary.event = {}
-	ok("VARY-02", none_yet and planned and active and ecl and gold and shell, "이벤트: 9웨이브 뒤 예고, 10웨이브 뒤 시작해 10웨이브, 일식 빛 x0.6, 황금 점수 x2, 굳은 껍질 모두 굳셈")
+	ok("VARY-02", none_yet and planned and active and ecl and gold and shell, "이벤트: 9웨이브 뒤 예고, 10웨이브 뒤 시작해 10웨이브, 일식 어둠 x1.4·빛 그대로(깎는 쪽 없음), 황금 점수 x2, 굳은 껍질 모두 굳셈")
 
 	# 적응 구체 제거(2026-12-14): 예전 저장의 적응 저항(ae·ap)을 읽어도 피해 배율은 그대로, 저장·서버 기록에도 없음
 	Vary.load_from({"on": true, "ae": [[Elem.SOUL, 0.2]], "ap": [["wisp", 0.2]], "hist": []})
