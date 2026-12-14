@@ -44,6 +44,7 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot tools/run.sh ui shot.gd /tmp/
 | `side_shot.gd` | `tools/run.sh ui side_shot.gd <폴더> [글자 크기] [touch]`: 섞인 보조 공격 모양(번개 3마리·물폭탄 지나간 길·그림자 낙하·유성우·핏줄·휩쓸기) 스크린샷 | PNG |
 | `fx_off_shot.gd` | `tools/run.sh ui fx_off_shot.gd <폴더> [글자 크기] [touch]`: 구체가 쌓인 같은 판을 효과 켬(fx_on)·끔(fx_off, 떠오르는 글·파편만 빠지고 공격 모양은 보임)으로, 전장 [효과 ▾] 메뉴(fx_menu)·설정 창(fx_settings). `FX_OFF=1 tools/run.sh perf`/`perfwin`은 효과 끄기를 켠 채 잰다 (UI-57) | PNG + UI 검사 |
 | `hitfx_shot.gd` | `tools/run.sh ui hitfx_shot.gd <폴더>`: 구체 15개에 상태(화상·젖음·냉기·얼음·덩굴·기절·멈칫·약화·중독·출혈·현혹·울림·메아리·혼불·겹침)를 하나씩 걸고 오브젝트가 때리는 장면을 효과 켬(status)·끔(status_fx_off)으로, zoom0·zoom1은 양옆 확대 (UI-59) | PNG |
+| `hitfx_many_shot.gd` | `tools/run.sh ui hitfx_many_shot.gd <폴더>`: 구체 84개에 상태를 돌려 걸고 간단 그림 끔(many_full)·평소(many_lite, 60마리 이상이라 몸 색 + 점), zoom_*는 확대 (UI-59) | PNG |
 | `late_shot.gd` | `tools/run.sh ui late_shot.gd <폴더> [글자 크기] [touch]`: 후반 구체 다섯 종 안내(100·500웨이브 배지)·전장 위 모양(깜빡 예고·갑옷 깨짐·치유 맥동·흐림·포식 입) | PNG |
 | `board_shot.gd` | `tools/run.sh ui board_shot.gd <폴더> [글자 크기] [touch] [phone]`: 서버 없이 순위를 채워 리더보드 기본·이번 주·지난 시즌·빈 기록·신고·차단 창 스크린샷. 사본의 online_config SERVER_URL은 http://127.0.0.1:9로 | PNG |
 | `map_shot.gd` | `tools/run.sh ui map_shot.gd <폴더> [글자 크기] [touch]`: 맵 규칙 준비 화면 맵 줄(맵 5개)·친화 카드 선택지·십자로 길목 띠·폭풍 바람 스크린샷 | PNG |

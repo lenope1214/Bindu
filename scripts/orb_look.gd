@@ -8,6 +8,36 @@ class_name OrbLook
 const SQUASH_T := 0.18  # 맞고 움찔하는 시간 (노드 크기만 바꿔 다시 그리지 않음)
 const BIG_MAX := 2  # 큰 그림(불꽃·얼음 덩어리·덩굴·잔상·현혹 잔상)은 둘까지, 나머지는 머리 위 점
 const ANIM_CAP := 60
+## 간단 그림: 화면 구체가 lite_on 이상이면 몸 그림을 몸 색 + 머리 위 점으로만 (lite_off 이하로 줄면 돌아옴).
+## 2026-12-14 Mac 측정: 상태 그림이 구체 하나 그리기를 1.3.0의 약 2.5배로 늘려 후반 프레임이 무거웠다
+static var lite_on := 60
+static var lite_off := 45
+static var lite := false
+
+
+## 매 프레임 구체 수로 간단 그림 켜고 끄기 (사이를 둬서 깜빡이지 않게)
+static func update_lite(n: int) -> void:
+	if not lite and n >= lite_on:
+		lite = true
+	elif lite and n <= lite_off:
+		lite = false
+
+
+## 간단 그림의 머리 위 점: 걸린 상태 색 (최대 4개)
+static func lite_dots(o: Orb) -> Array:
+	var out: Array = []
+	if o.burn_t > 0.0: out.append(Elem.COLORS[Elem.FIRE])
+	if o.poison_t > 0.0: out.append(Elem.COLORS[Elem.POISON])
+	if o.frozen_t > 0.0 or o.chill >= 1.0: out.append(Elem.COLORS[Elem.ICE])
+	if vine_n(o) > 0: out.append(Elem.COLORS[Elem.WOOD])
+	if o.vuln_t > 0.0: out.append(Elem.COLORS[Elem.DARK])
+	if o.bleed_t > 0.0: out.append(Elem.COLORS[Elem.BLOOD])
+	if o.confuse_t > 0.0: out.append(Elem.COLORS[Elem.ILLUSION])
+	if wet(o): out.append(Elem.COLORS[Elem.WATER])
+	if o.root_timer > 0.0 and o.frozen_t <= 0.0: out.append(Elem.COLORS[Elem.EARTH])
+	if out.size() > 4:
+		out.resize(4)
+	return out
 
 
 ## 움찔 세기: 맞은 직후 1 → 0, 살짝 되튐
@@ -18,7 +48,7 @@ static func squash_k(left: float) -> float:
 
 ## 한 프레임에 움직이는 꾸밈을 그릴 구체 수 (효과 끄기 0, 효과 줄이기 절반, x4 절반, x8부터 0)
 static func cap(speed: float) -> int:
-	if Meta.fx_off or speed >= 7.9:
+	if Meta.fx_off or speed >= 7.9 or lite:
 		return 0
 	var n := ANIM_CAP
 	if speed >= 3.9:
@@ -43,7 +73,7 @@ static func chill_n(o: Orb) -> int:
 
 ## 서명에 더할 값 (상태 그림이 바뀌는 것만)
 static func sig(o: Orb) -> int:
-	return chill_n(o) + vine_n(o) * 3 + int(o.soul_t > 0.0) * 9 + int(wet(o)) * 18 + 1
+	return chill_n(o) + vine_n(o) * 3 + int(o.soul_t > 0.0) * 9 + int(wet(o)) * 18 + int(lite) * 36 + 1
 
 
 ## 큰 그림 우선순위 (얼음 덩어리 > 불꽃 > 덩굴 > 현혹 잔상 > 메아리 잔상). 앞 BIG_MAX개만 크게 그린다

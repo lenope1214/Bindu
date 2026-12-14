@@ -4297,6 +4297,16 @@ func _hitfx() -> void:
 	main.particles.clear()
 	sp.death_fx(o)
 	var death_ok: bool = main.particles.size() >= 10
+	# 구체가 많으면 간단 그림(몸 색 + 점): 60마리에 켜지고 45마리 이하로 줄어야 꺼짐, 켜지면 움직이는 꾸밈 0
+	OrbLook.lite = false
+	OrbLook.update_lite(70)
+	var lite_on := OrbLook.lite and OrbLook.cap(1.0) == 0
+	OrbLook.update_lite(50)
+	var lite_keep := OrbLook.lite
+	o.burn_t = 1.0
+	var lite_dot := OrbLook.lite_dots(o).size() == 1
+	OrbLook.update_lite(40)
+	var lite_ok := lite_on and lite_keep and lite_dot and not OrbLook.lite
 	# 꾸밈 수: 1배 60, x4 30, x8부터 0, 효과 끄기 0
 	var caps := [OrbLook.cap(1.0), OrbLook.cap(4.0), OrbLook.cap(8.0)]
 	main.menu_system.set_fx_off(true)
@@ -4309,7 +4319,7 @@ func _hitfx() -> void:
 	var cap_ok: bool = caps == [60, 30, 0, 0]
 	main.menu_system.set_fx_off(was)
 	main.particles.clear()
-	ok("UI-59", same_rng and flash and sparks and squashed and back and sig_ok and big_ok and death_ok and off_ok and cap_ok, "피격 그림: 게임 난수 그대로 %s, 때린 색 번쩍·움찔 %s, 불티 %s, 찌그러짐 %s·돌아옴 %s, 상태 서명 %s, 큰 그림 둘까지 %s, 처치 연출 %s, 효과 끄기 %s, 꾸밈 수 %s" % [same_rng, flash, sparks, squashed, back, sig_ok, big_ok, death_ok, off_ok, caps])
+	ok("UI-59", same_rng and flash and sparks and squashed and back and sig_ok and big_ok and death_ok and off_ok and cap_ok and lite_ok, "피격 그림: 게임 난수 그대로 %s, 때린 색 번쩍·움찔 %s, 불티 %s, 찌그러짐 %s·돌아옴 %s, 상태 서명 %s, 큰 그림 둘까지 %s, 처치 연출 %s, 효과 끄기 %s, 꾸밈 수 %s, 많으면 간단 그림 %s" % [same_rng, flash, sparks, squashed, back, sig_ok, big_ok, death_ok, off_ok, caps, lite_ok])
 	_clear()
 
 

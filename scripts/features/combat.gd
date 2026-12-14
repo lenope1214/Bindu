@@ -514,6 +514,7 @@ func _update_fx(delta: float) -> void:
 		session.camera.position = session.viewport_system.center() + session.view_pan
 	session.camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * session.shake * (1.0 if Meta.shake_on and not Meta.fx_off else 0.0)
 	session.fx_layer.queue_redraw()
+	OrbLook.update_lite(session.live_orbs.size())
 	if session.orb_fx != null and (session.field_view_system.orb_fx_n > 0 or session.phase == BinduSession.Phase.WAVE):
 		session.orb_fx.queue_redraw()  # 구체 움직이는 상태 꾸밈 (OrbLook.anim, 최대 60마리)
 

@@ -643,7 +643,7 @@ var fx_rng := RandomNumberGenerator.new()  # 꾸밈 전용 난수 (게임 난수
 func hit_sparks(pos: Vector2, dir: Vector2, col: Color, crit: bool) -> void:
 	var session: BinduSession = self.session
 	var sp: float = session.game_speed
-	if Meta.fx_off or sp >= 7.9 or session.particles.size() > 450:
+	if Meta.fx_off or sp >= 7.9 or OrbLook.lite or session.particles.size() > 450:
 		return
 	var n := (6 if crit else 3) if sp < 3.9 else (3 if crit else 1)
 	if Meta.fx_low:
@@ -674,7 +674,7 @@ func death_fx(o: Orb) -> void:
 		var q: Array = session.particles[i]
 		if q.size() == 5 and q[0] == p and shape != "":
 			q.append(shape)
-	if session.particles.size() > 500 or (sp >= 7.9 and o.kind != Orb.Kind.BOSS and session.kills % 4 != 0):
+	if session.particles.size() > 500 or ((sp >= 7.9 or OrbLook.lite) and o.kind != Orb.Kind.BOSS and session.kills % 4 != 0):
 		return
 	var r := o.radius()
 	var m := 2 if o.kind == Orb.Kind.BOSS else 1

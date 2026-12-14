@@ -963,7 +963,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * appear)
 	# 그림자
 	draw_circle(Vector2(3, 4), r, Color(0, 0, 0, 0.35))
-	if OrbLook.any(self):
+	if not OrbLook.lite and OrbLook.any(self):
 		OrbLook.under(self, self, r, appear)  # 몸 뒤: 화상 불꽃 혀·빛무리, 덩굴 뒤쪽, 메아리 잔상
 	var body := Color(0.85, 0.85, 0.9)
 	if BODY_COLORS.has(species):
@@ -1058,7 +1058,11 @@ func _draw() -> void:
 			var d := Vector2.from_angle(PI / 4 + i * PI / 2)
 			draw_line(d * base, d * (base + 7.0), Color(0.75, 0.75, 0.8), 4.0)
 	# 상태 그림 (화상·젖음·냉기·얼음·덩굴·기절·멈칫·약화·중독·출혈·현혹·메아리·혼불, OrbLook)
-	var icons: Array = OrbLook.still(self, self, r, appear) if OrbLook.any(self) else OrbLook._NONE
+	var icons: Array = OrbLook._NONE
+	if OrbLook.lite:
+		icons = OrbLook.lite_dots(self)  # 구체가 많으면 몸 색 + 점만 (가볍게)
+	elif OrbLook.any(self):
+		icons = OrbLook.still(self, self, r, appear)
 	if tune_t > 0.0:
 		# 울림: 쌓인 만큼 분홍 호
 		var rc: Color = Elem.COLORS[Elem.SOUND]
