@@ -3947,6 +3947,60 @@ func _meta_misc() -> void:
 	tw.credit(2.0, "share:electric")
 	ok("DPS-01", is_equal_approx(tw.dealt, 7.0) and is_equal_approx(tw.src.get("share:electric", 0.0), 7.0), "피해 출처: 출처별로 나눠 쌓음")
 	tw.free()
+	# DPS-04: 한 방에만 붙는 배율·받는 피해↑는 원인 쪽으로 정확히
+	_fresh()
+	var d4_c0: Vector2 = main.viewport_system.center()
+	var d4_ol := _orb(d4_c0 + Vector2(300, 0), 1.0e9)
+	var d4_lt4 := _tower(d4_c0 + Vector2(-200, 0), Elem.LIGHT, 3)
+	var d4_keep_ch: float = Rules.light_ch
+	var d4_keep_max: float = Rules.light_max
+	Rules.light_ch = 1.0
+	Rules.light_max = 1.0
+	d4_lt4.dealt = 0.0
+	d4_lt4.src.clear()
+	for i in 5:
+		d4_lt4.hit(d4_ol, 1.0)
+	Rules.light_ch = d4_keep_ch
+	Rules.light_max = d4_keep_max
+	var d4_lsum := 0.0
+	for k in d4_lt4.src:
+		d4_lsum += d4_lt4.src[k]
+	var d4_light_ok: bool = d4_lt4.dealt > 0.0 and is_equal_approx(d4_lt4.src.get("elem:light", 0.0), d4_lt4.dealt * (1.0 - 1.0 / Rules.light_mul)) and is_equal_approx(d4_lsum, d4_lt4.dealt)
+	# 어둠 약화를 건 오브젝트가 다른 오브젝트 피해의 늘어난 몫을 가져감
+	var d4_dk := _tower(d4_c0 + Vector2(0, 200), Elem.DARK, 2)
+	var d4_ft := _tower(d4_c0 + Vector2(0, -200), Elem.FIRE, 1)
+	var d4_od := _orb(d4_c0 + Vector2(300, 60), 1.0e9)
+	d4_od.vuln(5.0, 0.5, d4_dk)
+	d4_dk.dealt = 0.0
+	d4_dk.src.clear()
+	d4_ft.dealt = 0.0
+	d4_ft.src.clear()
+	d4_ft.hit(d4_od, 1.0)
+	var d4_dark_ok: bool = d4_ft.dealt > 0.0 and is_equal_approx(d4_dk.dealt, d4_ft.dealt * 0.5) and is_equal_approx(d4_dk.src.get("elem:dark", 0.0), d4_dk.dealt) and is_equal_approx(d4_ft.src.get("hit", 0.0), d4_ft.dealt)
+	# 같은 오브젝트가 건 약화·나무 휘감기는 자기 그 속성 몫
+	var d4_wd := _tower(d4_c0 + Vector2(-200, 150), Elem.WOOD, 2)
+	d4_wd.add(Elem.DARK, 1)
+	d4_wd.eff = d4_wd.eff_now()
+	var d4_ow := _orb(d4_c0 + Vector2(300, -60), 1.0e9)
+	d4_ow.vuln(5.0, 0.5, d4_wd)
+	d4_ow.vine = 3.0
+	d4_wd.dealt = 0.0
+	d4_wd.src.clear()
+	d4_wd.hit(d4_ow, 1.0)
+	var d4_wsum := 0.0
+	for k in d4_wd.src:
+		d4_wsum += d4_wd.src[k]
+	var d4_self_ok: bool = d4_wd.src.get("elem:dark", 0.0) > 0.0 and d4_wd.src.get("elem:wood", 0.0) > 0.0 and is_equal_approx(d4_wsum, d4_wd.dealt)
+	# 늘 붙는 배율 추정은 실제 피해 식과 같은 값 (레벨 합 보너스)
+	var d4_lf := 0.0
+	for f in d4_lt4.breakdown_factors():
+		if str(f[0]).begins_with("elem:"):
+			d4_lf += f[1]
+	var d4_lv_ok: bool = is_equal_approx(d4_lf, log(1.0 + Rules.t("dmg_sum") * (d4_lt4.total_level() - 1)))
+	ok("DPS-04", d4_light_ok and d4_dark_ok and d4_self_ok and d4_lv_ok, "피해 원인별: 빛 치명타 전부 빛 %s, 다른 오브젝트 어둠 약화 몫은 그 오브젝트로 %s, 자기 약화·휘감기 %s, 레벨 합 배율 식 일치 %s" % [d4_light_ok, d4_dark_ok, d4_self_ok, d4_lv_ok])
+	_clear()
+	main.bolts.clear()  # 빛 치명타 등이 남긴 번개·빛줄기 (뒤 UI-57이 개수를 셈)
+	main.beams.clear()
 
 	# 웨이브 중 실시간 DPS: 최근 5초 이동 평균 (앞쪽 큰 피해는 창 밖으로 빠짐), 접기 상태 저장
 	_tower(main.viewport_system.center() + Vector2(-200, 0))

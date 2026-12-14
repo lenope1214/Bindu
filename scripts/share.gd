@@ -389,7 +389,7 @@ static func apply(tw: Object, o: Orb, f: float, key: String) -> void:
 				if randf() < root_ch(tw, l) * minf(f, 1.0):
 					o.root(Rules.earth_t * dm)
 			Elem.DARK:
-				o.vuln(Rules.dark_t * dm, (Rules.dark_vuln + Rules.dark_lv * l) * minf(f, 1.0) * am(tw, e), tw, true)
+				o.vuln(Rules.dark_t * dm, (Rules.dark_vuln + Rules.dark_lv * l) * minf(f, 1.0) * am(tw, e), tw, true, "share:dark")
 			Elem.ELECTRIC:
 				var d: float = o.hurt(ref_dmg(tw) * Rules.elec_dmg * l * f * rm, false, tw)
 				tw.credit(d, key)
@@ -551,11 +551,11 @@ static func aff_hit(tw: Object, o: Orb, k: float, lit: bool, had_chill: float) -
 	if o.hp <= 0.0:
 		return
 	if ids.has("rust") and els.has(Elem.POISON) and o.poison_t > 0.0:
-		o.vuln(Rules.poison_t * dm, RUST)
+		o.vuln(Rules.poison_t * dm, RUST, null, false, "aff:rust", tw)
 	if ids.has("wither") and els.has(Elem.POISON):
 		o.slow(WITHER_SLOW, Rules.poison_t * dm)
 	if ids.has("eclipse") and lit and els.has(Elem.DARK):
-		o.vuln(Rules.dark_t * dm * ECLIPSE_T, Rules.dark_vuln + Rules.dark_lv * els[Elem.DARK], tw)
+		o.vuln(Rules.dark_t * dm * ECLIPSE_T, Rules.dark_vuln + Rules.dark_lv * els[Elem.DARK], tw, false, "aff:eclipse")
 	# 둘레: 맞은 구체 둘레 구체들 (장판 없이 그 순간 거기 있는 구체에만)
 	var blz: bool = ids.has("blizzard") and els.has(Elem.ICE)
 	var stm: bool = ids.has("steam") and els.has(Elem.WATER)
@@ -607,7 +607,7 @@ static func gore_step(tw: Object, o: Orb, amt: float, at: Vector2, stage: float)
 	if has(tw, "clot"):
 		o.stagger(CLOT_STAG)
 	if has(tw, "hunger"):
-		o.vuln(Rules.dark_t, HUNGER)
+		o.vuln(Rules.dark_t, HUNGER, null, false, "aff:hunger", tw)
 
 
 ## Tower.hit에서: 피가 든 오브젝트가 맞힌 구체는 한동안 핏자국을 남긴다 · 환영이 든 오브젝트는 옆 오브젝트에 상을 비춘다

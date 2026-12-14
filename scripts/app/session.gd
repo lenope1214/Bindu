@@ -603,7 +603,7 @@ static func src_name(key: String) -> String:
 			var j := Patch.ELEM_KEYS.find(p[1])
 			return ("특징 " + Elem.trait_name(Elem.ALL[j])) if j >= 0 else p[1]
 		"etc":
-			return {"crowd": "무리(오브젝트 수)", "perk": "특성", "ley": "기맥"}.get(p[1], p[1])
+			return {"crowd": "무리(오브젝트 수)", "perk": "특성", "ley": "기맥", "brand": "기술 낙인"}.get(p[1], p[1])
 	return p[1]
 
 

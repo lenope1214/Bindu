@@ -93,6 +93,8 @@ var poison_key := "elem:poison"
 var vuln_t := 0.0
 var vuln_k := 0.3  # 지금 걸린 약화 세기 (받는 피해 +)
 var vuln_src: Object = null  # 약화를 건 오브젝트 (어둠 끌어당김, Share.pull)
+var vuln_by: Object = null  # 지금 받는 피해↑를 건 오브젝트 (피해 출처: 늘어난 몫은 이 오브젝트의 vuln_key로)
+var vuln_key := "elem:dark"
 var vuln_sh := false  # 특징이 실어 나른 약화인지 (그러면 끌어당김을 다시 타지 않음)
 var vine := 0.0  # 나무 휘감기: 감긴 덩굴 (3이면 묶임, 조금씩 풀림)
 var spread_cd := 0.0  # 불 번짐 간격 (Share.spread)
@@ -440,6 +442,8 @@ func hurt(amount: float, crit := false, source = null) -> float:
 		for v in amp.values():
 			d *= 1.0 + v[0]
 	var out := d
+	if source is Tower:
+		source.amp_note = _amp_parts(amount, out) if out > amount else []
 	if shield > 0.0:
 		var absorbed := minf(shield, d)
 		shield -= absorbed
@@ -463,6 +467,28 @@ func hurt(amount: float, crit := false, source = null) -> float:
 	else:
 		dmg_acc += d
 	return out
+
+
+## 받는 피해↑로 늘어난 몫(out - amount)을 건 쪽별로: [[오브젝트 또는 null, 출처 키, 몫], ..., out].
+## 배율이 여럿이면 log 크기 비율로 나눈다(곱하는 순서와 상관없이 합이 맞음). null이면 때린 오브젝트 자기 몫으로.
+func _amp_parts(amount: float, out: float) -> Array:
+	var fs := []
+	if vuln_t > 0.0 and _vk() > 0.0:
+		fs.append([vuln_by, vuln_key, log(1.0 + _vk())])
+	for key in amp:
+		var v: Array = amp[key]
+		if v[0] > 0.0:
+			fs.append([v[2] if v.size() > 2 else null, v[3] if v.size() > 3 else "etc:" + str(key), log(1.0 + v[0])])
+	var sum := 0.0
+	for f in fs:
+		sum += f[2]
+	var parts := []
+	if sum <= 0.0:
+		return parts
+	for f in fs:
+		parts.append([f[0], f[1], (out - amount) * f[2] / sum])
+	parts.append(out)
+	return parts
 
 
 ## 메아리가 끝나면 기록해 둔 피해를 한 번에 (이 피해는 다시 기록하지 않는다).
@@ -858,11 +884,13 @@ func _credit(src, d: float, rx: bool, key: String) -> void:
 
 
 ## 어둠 약화: 받는 피해 +amount (레벨이 높은 어둠이 걸면 큰 값으로, 2026-11-01 레벨마다 오름)
-func vuln(duration: float, amount := -1.0, src: Object = null, sh := false) -> void:
+func vuln(duration: float, amount := -1.0, src: Object = null, sh := false, key := "", by: Object = null) -> void:
 	if amount < 0.0:
 		amount = 0.3
 	if vuln_t <= 0.0 or amount > vuln_k:
 		vuln_k = amount
+		vuln_by = by if by != null else src  # by: 끌어당김(vuln_src)과 상관없이 피해 출처만 (녹·굶주림)
+		vuln_key = key if key != "" else ("share:dark" if sh else "elem:dark")
 		if src != null:
 			vuln_src = src
 			vuln_sh = sh

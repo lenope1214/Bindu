@@ -845,8 +845,36 @@ func dmg_k(rx: bool) -> float:
 
 ## 직접 더하는 피해 (반응 지속 피해·전류·울림 등). key: src 키
 func credit(d: float, key: String) -> void:
-	dealt += d
-	src[key] = src.get(key, 0.0) + d
+	var r := _split_amp(d)
+	dealt += r[0]
+	src[key] = src.get(key, 0.0) + r[1]
+
+
+## Orb.hurt가 남긴 받는 피해↑ 몫 [[오브젝트|null, 키, 몫]..., out] (바로 뒤 이 피해를 셀 때 한 번 씀)
+var amp_note: Array = []
+
+
+## 받는 피해↑로 늘어난 몫을 건 쪽으로 보낸다: 자기(또는 건 쪽 모름)면 그 키로, 다른 오브젝트가 걸었으면 그 오브젝트 피해로 옮긴다.
+## 돌려줌: [이 오브젝트 피해로 셀 양, 아직 출처를 안 정한 양]. 메모가 이 피해(d)와 안 맞으면 그대로.
+func _split_amp(d: float) -> Array:
+	var note := amp_note
+	amp_note = []
+	if note.is_empty() or d <= 0.0 or absf(float(note[-1]) - d) > 0.0001 * maxf(d, 1.0):
+		return [d, d]
+	var mine := d
+	var rest := d
+	for i in note.size() - 1:
+		var pt: Array = note[i]
+		var by: Object = pt[0]
+		var v: float = pt[2]
+		rest -= v
+		if is_instance_valid(by) and by != self and by is Tower and not by.is_queued_for_deletion():
+			mine -= v
+			by.dealt += v
+			by.src[pt[1]] = by.src.get(pt[1], 0.0) + v
+		else:
+			src[pt[1]] = src.get(pt[1], 0.0) + v
+	return [mine, maxf(rest, 0.0)]
 
 
 ## 이번(또는 지난) 웨이브 피해를 출처별로. 직접 타격("hit")은 배율로 나눈다(추정):
@@ -860,41 +888,16 @@ func breakdown() -> Dictionary:
 	var h: float = src.get("hit", 0.0)
 	if h <= 0.0:
 		return out
-	var fs := []  # [키, log 배율]
-	var tl := total_level()
-	if tl > 1:
-		var lf := log(1.0 + 0.35 * (tl - 1))
-		for e in elements:
-			fs.append([elem_key(e), lf * lv(e) / tl])
-	if lv(Elem.WOOD) > 0:
-		fs.append(["elem:wood", log(1.0 + 0.2 * mini(lv(Elem.WOOD), int(Rules.wood_cap)))])
-	if main and main.towers.get_child_count() > 1:
-		fs.append(["etc:crowd", log(1.0 + Rules.crowd_bonus(main.towers.get_child_count()))])
-	if reso > 0 and main:
-		var near := 0
-		for o in main.towers.get_children():
-			if o != self and o.position.distance_to(position) < 150.0:
-				near += 1
-		if near > 0:
-			fs.append(["link:reso", log(1.0 + Rules.t("reso_k") * reso * near)])
-	if m("pierce") > 0 and not pattern in Pat.PROJECTILE:
-		fs.append(["mod:pierce", log(1.0 + 0.06 * mf("pierce"))])
-	if m("size") > 0 and pattern in Pat.PROJECTILE:
-		fs.append(["mod:size", log(1.0 + 0.04 * mf("size"))])
-	if m("rapid") > 0:
-		fs.append(["mod:rapid", log(1.0 + 0.1 * mf("rapid"))])
-	if m("multi") > 0:
-		fs.append(["mod:multi", log((1 + mn("multi")) * multi_k())])
-	if dmg_mul * spd_mul > 1.0:
-		fs.append(["etc:perk", log(dmg_mul * spd_mul)])
-	if main and _abilities_port.ley_kind_of(self) in [BinduAbilities.LEY_DMG, BinduAbilities.LEY_SPD]:
-		fs.append(["etc:ley", log(1.0 + Rules.t(BinduAbilities.LEY_KEYS[_abilities_port.ley_kind_of(self)]))])
+	var fs := breakdown_factors()
 	for id in mods:  # 강화 보정표로 늘어난 몫은 그 강화로 (줄어든 몫은 0 이하라 아래에서 빠짐)
 		fs.append(["mod:" + id, log(Pat.mod_fix(pattern, id, mf(id)))])
 	var sum := 0.0
 	for f in fs:
 		if f[1] > 0.0:
 			sum += f[1]
+	if sum <= 0.0:
+		out["pat:" + pattern] = out.get("pat:" + pattern, 0.0) + h
+		return out
 	var base := h / exp(sum)
 	var pk := "pat:" + pattern
 	out[pk] = out.get(pk, 0.0) + base
@@ -902,6 +905,44 @@ func breakdown() -> Dictionary:
 		if f[1] > 0.0:
 			out[f[0]] = out.get(f[0], 0.0) + (h - base) * f[1] / sum
 	return out
+
+
+## 직접 타격("hit")을 늘린 늘 붙는 배율 [키, log 배율]: dmg_factor·공격 속도(pspd)와 같은 식·같은 Rules 값.
+## 한 방에만 붙는 배율(빛 치명타·금속·나무 휘감기·주사위·발동·받는 피해↑)은 hit()에서 바로 정확히 나누므로 여기 없음.
+## 레벨 합 보너스는 속성마다 레벨 비율로. 패치·맵·판 흐름·공격방식 보정 배율은 기본 공격 몫에 남는다.
+func breakdown_factors() -> Array:
+	var fs := []
+	var tl := total_level()
+	if tl > 1:
+		var lf := log(1.0 + Rules.t("dmg_sum") * (tl - 1))
+		for e in elements:
+			fs.append([elem_key(e), lf * lv(e) / tl])
+	if main:
+		var cb := Rules.crowd_bonus(main.towers.get_child_count()) * MapRule.crowd_k()
+		if cb > 0.0:
+			fs.append(["etc:crowd", log(1.0 + cb)])
+	if reso > 0 and main:
+		var near := 0
+		for o in main.towers.get_children():
+			if o != self and o.position.distance_to(position) < Rules.t("reso_r") * MapRule.reso_k():
+				near += 1
+		if near > 0:
+			fs.append(["link:reso", log(1.0 + Rules.t("reso_k") * reso * near)])
+	if m("pierce") > 0 and not pattern in Pat.PROJECTILE:
+		fs.append(["mod:pierce", log(1.0 + Rules.t("pierce_dmg") * mf("pierce"))])
+	if m("size") > 0 and pattern in Pat.PROJECTILE:
+		fs.append(["mod:size", log(1.0 + Rules.size_dmg * mf("size"))])
+	if m("rapid") > 0:
+		fs.append(["mod:rapid", log(1.0 + Rules.rapid_k * mf("rapid"))])
+	if m("multi") > 0:
+		fs.append(["mod:multi", log((1.0 + mf("multi")) * multi_k())])
+	if dmg_mul * spd_mul > 1.0:
+		fs.append(["etc:perk", log(dmg_mul * spd_mul)])
+	if main:
+		var lk := ley_k(BinduAbilities.LEY_DMG) * ley_k(BinduAbilities.LEY_SPD)
+		if lk > 1.0:
+			fs.append(["etc:ley", log(lk)])
+	return fs
 
 
 ## 웨이브가 바뀔 때: 지난 웨이브 출처를 판 누적에 넣고 비운다.
@@ -2190,10 +2231,13 @@ func hit(o: Orb, dmg: float, k := 1.0, extra := {}, can_split := true, force_cri
 		d *= Rules.light_mul
 		crit = k >= 1.0
 		lit = not force_crit
+	var wm := 1.0
 	if els.has(Elem.WOOD) and o.vine > 0.0:
 		# 나무 휘감기: 덩굴이 감긴 구체에 가시 피해
-		d *= 1.0 + Rules.wood_dmg * mini(els.get(Elem.WOOD, 0), int(Rules.wood_cap)) * Share.am(self, Elem.WOOD)
+		wm = 1.0 + Rules.wood_dmg * mini(els.get(Elem.WOOD, 0), int(Rules.wood_cap)) * Share.am(self, Elem.WOOD)
+		d *= wm
 	var mt := 0.0
+	var d_pre_metal := d
 	if els.has(Elem.METAL):
 		mt = d * Rules.metal_dmg * els.get(Elem.METAL, 0)
 		d += mt
@@ -2215,7 +2259,8 @@ func hit(o: Orb, dmg: float, k := 1.0, extra := {}, can_split := true, force_cri
 	if main and not main.wells.is_empty():
 		_well_feed(o, d)
 	o.last_rx = in_rx or tag.begins_with("share:")
-	dealt += d
+	var amp_r := _split_amp(d)  # 받는 피해↑(어둠·녹·붙잡기 등) 몫은 건 쪽으로
+	dealt += amp_r[0]
 	# 별: 둘레 별 오브젝트가 이 피해의 일부를 복사해 별빛으로 모은다 (이 피해는 줄지 않는다)
 	if not in_nova and main and not _combat_port.star_towers.is_empty():
 		# 한 피해를 여러 별이 받으면 별 수로 나눠 받는다 (별을 겹쳐 둬도 보너스는 1개분, 2026-11-01)
@@ -2226,26 +2271,18 @@ func hit(o: Orb, dmg: float, k := 1.0, extra := {}, can_split := true, force_cri
 		for s2 in feeders:
 			s2.star_feed(d / feeders.size(), self)
 	if in_rx:
-		rx_dealt += d
-	# 출처: 금속 고정 피해·빛 치명타로 늘어난 절반은 그 속성, 나머지는 지금 출처
+		rx_dealt += amp_r[0]
+	# 출처: 이 한 방에만 붙은 배율이 늘린 몫은 그 원인으로 (나머지는 지금 출처).
+	# 빛 치명타는 치명타로 늘어난 피해 전부(최종 피해 x (1 - 1/치명타 배율)), 그다음 금속 고정 피해·나무 휘감기·마무리·선봉·발동·주사위 순으로 남은 양에서 뗀다.
 	var key := tag if tag != "" else "hit"
-	var rest := d
-	if mt > 0.0:
-		mt *= rm * final_damage_mul()
-		rest -= mt
-		src["elem:metal"] = src.get("elem:metal", 0.0) + mt
-	if dx > 1.0:
-		var dd := rest * (1.0 - 1.0 / dx)
-		rest -= dd
-		src["mod:dice"] = src.get("mod:dice", 0.0) + dd
-	for bk in [[fb, fire_key], [fm, "trig:finish"], [vm, "trig:vanguard"]]:
+	var rest: float = amp_r[1]
+	var cut := [[Rules.light_mul if lit else 1.0, "elem:light"], [1.0 + mt / maxf(d_pre_metal, 0.000001) if mt > 0.0 else 1.0, "elem:metal"],
+			[wm, "elem:wood"], [fm, "trig:finish"], [vm, "trig:vanguard"], [fb, fire_key], [dx, "mod:dice"]]
+	for bk in cut:
 		if bk[0] > 1.0 and bk[1] != "":
 			var dd: float = rest * (1.0 - 1.0 / bk[0])
 			rest -= dd
 			src[bk[1]] = src.get(bk[1], 0.0) + dd
-	if lit:
-		rest *= 0.5
-		src["elem:light"] = src.get("elem:light", 0.0) + rest
 	src[key] = src.get(key, 0.0) + rest
 	_pincer(o)
 	if in_rx and notify_cd <= 0.0:
