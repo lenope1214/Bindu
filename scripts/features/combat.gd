@@ -505,7 +505,7 @@ func _update_fx(delta: float) -> void:
 	if not session.card_dock.active():  # 도크 전용 화면 영역의 카메라는 도크 레이아웃에서 정한다
 
 		session.camera.position = session.viewport_system.center() + session.view_pan
-	session.camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * session.shake * (1.0 if Meta.shake_on else 0.0)
+	session.camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * session.shake * (1.0 if Meta.shake_on and not Meta.fx_off else 0.0)
 	session.fx_layer.queue_redraw()
 
 

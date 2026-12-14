@@ -54,6 +54,8 @@ func _setup() -> void:
 	main.core_hp = 99999
 	main.core_max = 99999
 	main.prof_on = true
+	if OS.get_environment("FX_OFF") == "1":
+		main.menu_system.set_fx_off(true)  # 효과 끄기(UI-57)를 켠 채로 재 본다
 	Rules.orb_hp = 40.0  # 잘 죽지 않게: 구체 수를 후반처럼 쌓는다
 	main.wave = 29
 	main.run_flow_system._start_wave()

@@ -6,6 +6,7 @@ func spawn_proj(t: Tower, kind: String, l: int, d := Vector2.ZERO, off := Vector
 	var session: BinduSession = self.session
 	var p := Projectile.new()
 	p.setup(kind, t, l, d, off)
+	p.visible = not Meta.fx_off  # 효과 끄기: 탄은 그리지 않는다 (맞히는 계산은 그대로)
 	session.projectiles.add_child(p)
 	return p
 
@@ -19,6 +20,7 @@ func spawn_zone(kind: String, l: int, pos: Vector2, t: Tower) -> Zone:
 		z.boost = t.fire_boost
 		z.src = t.fire_key
 	z.position = pos
+	z.visible = not Meta.fx_off or kind in BinduFieldView.KEEP_ZONES
 	session.zones.add_child(z)
 	return z
 
@@ -57,7 +59,7 @@ func spawn_rock(t: Tower, l: int) -> bool:
 ## 연쇄 번개 표시 (맨 위 층).
 func bolt(pts: PackedVector2Array) -> void:
 	var session: BinduSession = self.session
-	if session.bolts.size() < 40:
+	if not Meta.fx_off and session.bolts.size() < 40:
 		session.bolts.append([pts, 0.22])
 
 
@@ -83,7 +85,7 @@ func sound_pulse(o: Orb) -> void:
 					Share.carry(tw, other, Share.SOUND_F * ks, "share:sound", o.position, other.position.distance_to(o.position) / maxf(r, 1.0))
 				if other != o and Share.has(tw, "phantasm") and tw.lv(Elem.ILLUSION) > 0 and randf() < Share.illu_ch(tw, tw.lv(Elem.ILLUSION)):
 					other.confuse(Rules.illu_t * Share.dur(tw), Share.has(tw, "nightmare"))  # 환청 (상성)
-	if session.pulses.size() < 40:
+	if not Meta.fx_off and session.pulses.size() < 40:
 		session.pulses.append([o.position, r, 0.3])
 
 
@@ -113,7 +115,7 @@ func _soul_wisp(o: Orb) -> void:
 ## 빛줄기 표시 (빛 꿰뚫음): 잠깐 빛나는 직선.
 func beam(a: Vector2, b: Vector2, c: Color) -> void:
 	var session: BinduSession = self.session
-	if session.beams.size() < 40:
+	if not Meta.fx_off and session.beams.size() < 40:
 		session.beams.append([a, b, c, 0.2])
 
 
@@ -138,7 +140,7 @@ func arc(from: Orb, dmg: float, src: Tower = null, cap = null) -> void:  # cap: 
 			var ke := Share.k(src, Elem.ELECTRIC)
 			if ke > 0.0:
 				Share.carry(src, best, Share.ELEC_F * ke, "share:electric", from.position, 1.0)
-		if session.arcs.size() < 80:
+		if not Meta.fx_off and session.arcs.size() < 80:
 			session.arcs.append([from.position, best.position, 0.12])
 
 
@@ -596,6 +598,8 @@ func _jam_death(o: Orb) -> void:
 
 ## 피해 숫자 팝업.
 func popup(pos: Vector2, amount: float, col: Color, big: bool, text := "", life := 0.7) -> void:
+	if Meta.fx_off:
+		return  # 효과 끄기: 떠오르는 글(피해 숫자·반응·콤보)을 만들지 않는다
 	var session: BinduSession = self.session
 	if session.popups.size() > 120:
 		if text == "":
@@ -624,6 +628,8 @@ func _show_mvp() -> void:
 
 ## 구체가 터질 때 파편.
 func burst(pos: Vector2, col: Color, n: int, spd: float) -> void:
+	if Meta.fx_off:
+		return
 	var session: BinduSession = self.session
 	if session.particles.size() > 600:
 		n = mini(n, 3)

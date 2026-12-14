@@ -114,6 +114,7 @@ func _initialize():
 	_save_load()
 	await _result_detail()
 	_meta_misc()
+	_fx_off()
 	_carry_cards()
 	_side()
 	_side_mix()
@@ -3997,6 +3998,49 @@ func _meta_misc() -> void:
 	Meta.rank_on = on0
 	main.phase = ph1
 	ok("RANK-01", r_ok and fly and hold and two and off, "피해 1~3위 왕관·메달 (순위 %s, 날아감 %s, 웨이브 초반 유지 %s, 2개면 1위만 %s, 끄기 %s)" % [r_ok, fly, hold, two, off])
+	_clear()
+
+
+# ---------- 효과 끄기 ----------
+
+## 효과 끄기: 떠오르는 글·파편·번개·빛줄기·음파·전류를 만들지 않고, 탄과 장판(바위·블랙홀 빼고)은 그리지 않는다. 계산(피해)은 그대로, 설정 저장.
+func _fx_off() -> void:
+	_fresh()
+	var was: bool = Meta.fx_off
+	var sp = main.spawning_system
+	var t := _tower(main.viewport_system.core() + Vector2(-200, 0))
+	var o := _orb(main.viewport_system.core() + Vector2(-120, 0), 500.0)
+	sp.popup(o.position, 5.0, Color.WHITE, false)
+	sp.burst(o.position, Color.WHITE, 6, 100.0)
+	var on_made: bool = not main.popups.is_empty() and not main.particles.is_empty()
+	main.menu_system.set_fx_off(true)
+	var cleared: bool = main.popups.is_empty() and main.particles.is_empty()
+	sp.popup(o.position, 5.0, Color.WHITE, false)
+	sp.popup(o.position, 0.0, Color.WHITE, true, "콤보 20!")
+	sp.burst(o.position, Color.WHITE, 6, 100.0)
+	sp.bolt(PackedVector2Array([t.position, o.position]))
+	sp.beam(t.position, o.position, Color.WHITE)
+	var none: bool = main.popups.is_empty() and main.particles.is_empty() and main.bolts.is_empty() and main.beams.is_empty()
+	var pr: Projectile = sp.spawn_proj(t, "shot", 1, Vector2.RIGHT)
+	var tr: Zone = sp.spawn_zone("trail", 1, o.position, t)
+	var rk: Zone = sp.spawn_zone("rock", 1, o.position + Vector2(0, 120), t)
+	var hidden: bool = not pr.visible and not tr.visible and rk.visible
+	var hp0: float = o.hp
+	o.hurt(10.0, false, t)
+	var dmg_same: bool = hp0 - o.hp > 0.0
+	var cfg := ConfigFile.new()
+	Meta.save_into(cfg)
+	var saved: bool = cfg.get_value("settings", "fx_off", false) == true
+	main.menu_system.set_fx_off(false)
+	main.field_view_system._soften_fx()
+	sp.popup(o.position, 5.0, Color.WHITE, false)
+	var back: bool = pr.visible and tr.visible and not main.popups.is_empty()
+	Meta.load_into(cfg)
+	var loaded: bool = Meta.fx_off
+	main.menu_system.set_fx_off(was)
+	ok("UI-57", on_made and cleared and none and hidden and dmg_same and saved and back and loaded, "효과 끄기: 켜면 떠 있던 효과 지움 %s, 새 글·파편·번개·빛줄기 안 만듦 %s, 탄·장판 숨김(바위는 보임) %s, 피해 그대로 %s, 저장 %s·불러오기 %s, 끄면 돌아옴 %s" % [cleared, none, hidden, dmg_same, saved, loaded, back])
+	main.popups.clear()
+	main.particles.clear()
 	_clear()
 
 

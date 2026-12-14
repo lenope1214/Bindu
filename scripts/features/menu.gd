@@ -9,6 +9,8 @@ var sound_pop: Control  # 오른쪽 아래 소리 버튼을 누르면 뜨는 작
 var sound_panel: PanelContainer
 var sound_toggle: CheckButton  # 작은 창의 소리 켜기·끄기
 var fx_low_toggle: CheckButton  # 빠른 효과 메뉴와 설정 창의 장식 줄이기 상태를 맞춘다
+var fx_off_toggle: CheckButton  # 빠른 효과 메뉴와 설정 창의 효과 끄기 상태를 맞춘다
+const FX_OFF_ID := 90  # 빠른 효과 메뉴의 효과 끄기 항목
 var account_label: Label  # 설정: 계정 상태 한 줄
 var map_label: Label  # 준비 화면 맵 카드 아래 설명 (고른 맵 이름·규칙, 작은 설명은 meta "sub")
 var map_cards: Array[Button] = []  # 준비 화면 맵 카드 (Meta.PICK_MAPS 순서, _draw_map_card)
@@ -368,7 +370,7 @@ func _build_menu(root: Control) -> void:
 		grid.add_theme_constant_override("v_separation", 4)
 		sv.add_child(grid)
 		cbox = grid
-	for spec in [["화면 흔들림", "shake_on"], ["피해 숫자", "numbers_on"], ["속성 기호 표시 (색 위에 속성 그림)", "symbols_on"], ["모든 구체에 체력 숫자 (끄면 고리만)", "orb_hp_on"], ["중앙이 위험하면 1배속으로 (체력 50%·25%)", "danger_slow"], ["웨이브 넘기기 중 중앙이 위험하면 멈춤 (체력 50%)", "skip_danger"], ["다른 앱으로 이동하면 정지 (싱글 판)", "pause_on_focus_loss"], ["기술 조준 중 1/4 속도 (싱글 판)", "skill_aim_slow"], ["중앙 기술 자동 사용 (구체가 몰린 곳에)", "skill_auto"], ["효과 줄이기 (후광·작은 입자 줄임)", "fx_low"], ["피해 1~3위 왕관·메달", "rank_on"]]:
+	for spec in [["화면 흔들림", "shake_on"], ["피해 숫자", "numbers_on"], ["속성 기호 표시 (색 위에 속성 그림)", "symbols_on"], ["모든 구체에 체력 숫자 (끄면 고리만)", "orb_hp_on"], ["중앙이 위험하면 1배속으로 (체력 50%·25%)", "danger_slow"], ["웨이브 넘기기 중 중앙이 위험하면 멈춤 (체력 50%)", "skip_danger"], ["다른 앱으로 이동하면 정지 (싱글 판)", "pause_on_focus_loss"], ["기술 조준 중 1/4 속도 (싱글 판)", "skill_aim_slow"], ["중앙 기술 자동 사용 (구체가 몰린 곳에)", "skill_auto"], ["효과 줄이기 (후광·작은 입자 줄임)", "fx_low"], ["효과 끄기 (떠오르는 글·파편·탄 없이 구체·오브젝트만)", "fx_off"], ["피해 1~3위 왕관·메달", "rank_on"]]:
 		var cb := CheckButton.new()
 		cb.text = spec[0]
 		if cbox != sv:
@@ -390,6 +392,9 @@ func _build_menu(root: Control) -> void:
 			"fx_low":
 				fx_low_toggle = cb
 				cb.button_pressed = Meta.fx_low
+			"fx_off":
+				fx_off_toggle = cb
+				cb.button_pressed = Meta.fx_off
 			"rank_on": cb.button_pressed = Meta.rank_on
 		cb.focus_mode = Control.FOCUS_ALL
 		cb.toggled.connect(func(on):
@@ -403,6 +408,7 @@ func _build_menu(root: Control) -> void:
 				"pause_on_focus_loss": Meta.pause_on_focus_loss = on
 				"skill_aim_slow": Meta.skill_aim_slow = on
 				"fx_low": _set_fx_low(on)
+				"fx_off": set_fx_off(on)
 				"rank_on":
 					Meta.rank_on = on
 					session.hud_system._rank_update()
@@ -1169,6 +1175,10 @@ func _refresh_fx_menu() -> void:
 	popup.add_check_item("효과 줄이기 (후광·작은 입자)", 0)
 	popup.set_item_checked(0, Meta.fx_low)
 	popup.set_item_tooltip(0, "장식 후광과 작은 입자를 줄입니다. 피해 숫자와 공격 범위는 유지합니다.")
+	popup.add_check_item("효과 끄기 (구체·오브젝트만)", FX_OFF_ID)
+	var off_index := popup.get_item_index(FX_OFF_ID)
+	popup.set_item_checked(off_index, Meta.fx_off)
+	popup.set_item_tooltip(off_index, "떠오르는 글·피해 숫자·파편·번개·탄과 장판 그림을 아예 만들지 않습니다. 공격과 피해는 그대로이고, 바위와 블랙홀은 보입니다.")
 	popup.add_separator("약한 공격 진하기")
 	for i in BinduSession.FX_DPS.size():
 		var percent := roundi(maxf(0.15, 1.0 - BinduSession.FX_DPS[i]) * 100)
@@ -1176,7 +1186,7 @@ func _refresh_fx_menu() -> void:
 		var index := popup.item_count - 1
 		popup.set_item_checked(index, Meta.fx_dps == i)
 		popup.set_item_tooltip(index, "피해가 작은 오브젝트의 탄·장판을 이 진하기까지 옅게 합니다. 가장 센 오브젝트는 원래 진하기를 유지합니다.")
-	session.fx_pick.text = "효과 줄임 ▾" if Meta.fx_low else "효과 ▾"
+	session.fx_pick.text = "효과 끔 ▾" if Meta.fx_off else ("효과 줄임 ▾" if Meta.fx_low else "효과 ▾")
 
 
 func _set_fx_low(on: bool) -> void:
@@ -1184,6 +1194,21 @@ func _set_fx_low(on: bool) -> void:
 	if is_instance_valid(fx_low_toggle):
 		fx_low_toggle.set_pressed_no_signal(on)
 	_refresh_fx_menu()
+
+
+## 효과 끄기: 켜는 순간 떠 있던 글·파편·번개도 지운다 (새로 만들지 않는 건 Meta.fx_off를 보는 생성 쪽).
+func set_fx_off(on: bool) -> void:
+	Meta.fx_off = on
+	if on:
+		for list in [session.popups, session.particles, session.arcs, session.bolts, session.pulses, session.beams]:
+			list.clear()
+		session.shake = 0.0
+		session.eclipse_flash = 0.0
+	if is_instance_valid(fx_off_toggle):
+		fx_off_toggle.set_pressed_no_signal(on)
+	_refresh_fx_menu()
+	session.field_view_system._soften_fx()
+	session.fx_layer.queue_redraw()
 
 
 func _fit_fx_popup() -> void:
@@ -1199,6 +1224,8 @@ func _fit_fx_popup() -> void:
 func _on_fx_menu_pick(id: int) -> void:
 	if id == 0:
 		_set_fx_low(not Meta.fx_low)
+	elif id == FX_OFF_ID:
+		set_fx_off(not Meta.fx_off)
 	elif id >= 1 and id <= BinduSession.FX_DPS.size():
 		Meta.fx_dps = id - 1
 		_refresh_fx_menu()

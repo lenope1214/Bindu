@@ -40,6 +40,7 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot tools/run.sh ui shot.gd /tmp/
 | `ley_shot.gd` | `tools/run.sh ui ley_shot.gd <폴더> [글자 크기] [touch] [phone]`: 기맥 5곳(켜진 3곳 종류 그림·꺼진 회색 고리), 바뀌기 한 웨이브 전 예고(깜빡·점선), 옮겨 간 뒤 알림 (LEY-04) | PNG |
 | `nova_shot.gd` | `tools/run.sh ui nova_shot.gd <폴더> [글자 크기] [touch]`: 초신성 그림(별·행성 게이지, 85% 예고 조준 고리, 다 참, 터지는 순간·퍼지는 중) | PNG |
 | `side_shot.gd` | `tools/run.sh ui side_shot.gd <폴더> [글자 크기] [touch]`: 섞인 보조 공격 모양(번개 3마리·물폭탄 지나간 길·그림자 낙하·유성우·핏줄·휩쓸기) 스크린샷 | PNG |
+| `fx_off_shot.gd` | `tools/run.sh ui fx_off_shot.gd <폴더> [글자 크기] [touch]`: 구체가 쌓인 같은 판을 효과 켬(fx_on)·끔(fx_off)으로, 전장 [효과 ▾] 메뉴(fx_menu)·설정 창(fx_settings). `FX_OFF=1 tools/run.sh perf`/`perfwin`은 효과 끄기를 켠 채 잰다 (UI-57) | PNG + UI 검사 |
 | `late_shot.gd` | `tools/run.sh ui late_shot.gd <폴더> [글자 크기] [touch]`: 후반 구체 다섯 종 안내(100·500웨이브 배지)·전장 위 모양(깜빡 예고·갑옷 깨짐·치유 맥동·흐림·포식 입) | PNG |
 | `board_shot.gd` | `tools/run.sh ui board_shot.gd <폴더> [글자 크기] [touch] [phone]`: 서버 없이 순위를 채워 리더보드 기본·이번 주·지난 시즌·빈 기록·신고·차단 창 스크린샷. 사본의 online_config SERVER_URL은 http://127.0.0.1:9로 | PNG |
 | `map_shot.gd` | `tools/run.sh ui map_shot.gd <폴더> [글자 크기] [touch]`: 맵 규칙 준비 화면 맵 줄(맵 5개)·친화 카드 선택지·십자로 길목 띠·폭풍 바람 스크린샷 | PNG |
