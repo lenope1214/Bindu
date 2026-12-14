@@ -397,10 +397,12 @@ static func defaults() -> Dictionary:
 ## 공격방식 피해 배율 기본값 (2026-12-03 사용자 "투척 장판 빼고 공격방식 전부 버프").
 ## 소용돌이 후반 측정(tools/combo_eff.gd SET=ep ELEM=0 STAGE=late)에서 낮은 공격방식일수록 더 올림. 투척 장판은 그대로(1).
 ## 온라인 패치 rules.dmg_<공격방식>이 이 값을 덮어쓴다.
+## 2026-12-14 사용자 "하향보다 상향 위주, 단일 공격 대거 버프": 제자리 과녁(tools/still_dps.gd) 구체 7개 무리에서
+## 범위형의 1/3~2/3이던 단일 공격을 올림. 직선탄 1.2→2.0, 파편 1.25→1.9, 관통 연사 1.4→2.0.
 const PAT_DMG := {
-	"shot": 1.2, "spray": 1.2, "gust": 1.2, "clock": 1.2,
-	"stream": 1.25, "shard": 1.25, "sonic": 1.25, "laser": 1.25,
-	"thorn": 1.4, "iron": 1.35, "wisp": 1.35,
+	"shot": 2.0, "spray": 1.2, "gust": 1.2, "clock": 1.2,
+	"stream": 1.25, "shard": 1.9, "sonic": 1.25, "laser": 1.25,
+	"thorn": 2.0, "iron": 1.35, "wisp": 1.35,
 	"chain": 1.12, "vortex": 1.12, "wall": 1.12,
 }
 
